@@ -1,11 +1,13 @@
 package com.busan.orora.spot.controller;
 
+import com.busan.orora.common.util.ErrorMessages;
 import com.busan.orora.hashtag.dto.HashtagDto;
 import com.busan.orora.hashtag.service.HashtagService;
 import com.busan.orora.region.dto.RegionDto;
 import com.busan.orora.region.service.RegionService;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.common.util.SessionUtil;
+import com.busan.orora.common.util.UrlUtil;
 import com.busan.orora.spot.dto.SpotDto;
 import com.busan.orora.spot.dto.SpotImageDto;
 import com.busan.orora.spot.dto.SpotRequestDto;
@@ -67,19 +69,27 @@ public class SpotController {
 
     /**
      * 관광지 상세 정보 조회
+     * ADMIN은 비활성화된 관광지와 비활성화된 카테고리의 관광지도 조회할 수 있습니다.
+     * (권한은 요청 값이 아닌 세션의 로그인 정보로 판단)
      * @param id 관광지 ID
-     * @param userRole 사용자 역할 (ADMIN인 경우 비활성화된 카테고리도 접근 가능)
      * @return 관광지 상세 정보 (이미지, 해시태그, 지역 정보 포함)
      */
     @GetMapping("/tourist-spots/{id}")
     public ResponseEntity<Map<String, Object>> getTouristSpotDetail(
             @PathVariable Long id,
-            @RequestParam(value = "userRole", required = false) String userRole) {
+            HttpServletRequest request) {
         try {
             // 1. 관광지 기본 정보 조회
             SpotDto spot = spotService.getSpotById(id);
             if (spot == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+            }
+
+            // 비활성화된 관광지는 ADMIN만 조회 가능
+            boolean isAdmin = SessionUtil.isAdmin(request);
+            if (Boolean.FALSE.equals(spot.getIsActive()) && !isAdmin) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "비활성화된 관광지는 접근할 수 없습니다."));
             }
 
             // 2. 카테고리 활성 상태 확인
@@ -90,7 +100,7 @@ public class SpotController {
                 if (categoryCode == null || categoryCode.getIsActive() == null || !categoryCode.getIsActive()) {
                     categoryActive = false;
                     // ADMIN이 아닌 경우 비활성화된 카테고리 접근 차단
-                    if (!"ADMIN".equals(userRole)) {
+                    if (!isAdmin) {
                         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                             .body(Map.of("error", "비활성화된 카테고리의 관광지는 접근할 수 없습니다."));
                     }
@@ -171,7 +181,7 @@ public class SpotController {
             Map<String, Object> result = spotService.getAllSpotsGroupedByRegion();
             return ResponseEntity.ok(result);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error("관광지 목록 조회 중 오류 발생", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
@@ -232,7 +242,7 @@ public class SpotController {
         } catch (Exception e) {
             logger.error("신청 처리 중 오류 발생", e);
             response.put("success", false);
-            response.put("message", "신청 중 오류가 발생했습니다: " + e.getMessage());
+            response.put("message", ErrorMessages.userMessage(e, "신청 중 오류가 발생했습니다."));
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
@@ -281,6 +291,12 @@ public class SpotController {
             if (regionId == null) {
                 response.put("success", false);
                 response.put("message", "지역을 선택해주세요.");
+                return ResponseEntity.badRequest().body(response);
+            }
+
+            if (!UrlUtil.isSafeLinkUrl(linkUrl)) {
+                response.put("success", false);
+                response.put("message", "링크는 http:// 또는 https://로 시작하는 주소만 입력할 수 있습니다.");
                 return ResponseEntity.badRequest().body(response);
             }
 
@@ -345,7 +361,7 @@ public class SpotController {
         } catch (Exception e) {
             logger.error("신청 처리 중 오류 발생", e);
             response.put("success", false);
-            response.put("message", "신청 중 오류가 발생했습니다: " + e.getMessage());
+            response.put("message", ErrorMessages.userMessage(e, "신청 중 오류가 발생했습니다."));
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
@@ -412,7 +428,7 @@ public class SpotController {
         } catch (Exception e) {
             logger.error("신청 처리 중 오류 발생", e);
             response.put("success", false);
-            response.put("message", "신청 중 오류가 발생했습니다: " + e.getMessage());
+            response.put("message", ErrorMessages.userMessage(e, "신청 중 오류가 발생했습니다."));
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }
@@ -468,7 +484,7 @@ public class SpotController {
         } catch (Exception e) {
             logger.error("신청 취소 중 오류 발생", e);
             response.put("success", false);
-            response.put("message", "신청 취소 중 오류가 발생했습니다: " + e.getMessage());
+            response.put("message", ErrorMessages.userMessage(e, "신청 취소 중 오류가 발생했습니다."));
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
     }

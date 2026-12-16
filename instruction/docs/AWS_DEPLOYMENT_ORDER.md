@@ -63,7 +63,7 @@ Spring Boot + MySQL + 파일 업로드 구조를 기준으로 한 AWS 배포 단
 
 | 순서 | 작업 | 설명 |
 |------|------|------|
-| 5-1 | **필수 변수 목록** | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `KAKAO_MAP_API_KEY`, `KAKAO_CLIENT_*`, `GOOGLE_CLIENT_*` (리다이렉트 URI 포함) |
+| 5-1 | **필수 변수 목록** | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, `KAKAO_MAP_API_KEY`, `KAKAO_CLIENT_*`, `GOOGLE_CLIENT_*` (리다이렉트 URI 포함), `MAIL_USERNAME`, `MAIL_PASSWORD` |
 | 5-2 | **설정 방법** | EC2: systemd 유닛의 `Environment=` 또는 `/etc/environment` 등; Beanstalk: 환경 속성; ECS: 태스크 정의의 환경변수 |
 | 5-3 | **비밀값** | AWS Secrets Manager 또는 Systems Manager Parameter Store에 DB 비밀번호 등 저장 후, 인스턴스/컨테이너에서 참조하도록 구성 (선택) |
 
@@ -123,5 +123,6 @@ Spring Boot + MySQL + 파일 업로드 구조를 기준으로 한 AWS 배포 단
 - `KAKAO_MAP_API_KEY`
 - `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
+- `MAIL_USERNAME`, `MAIL_PASSWORD` (Gmail 주소와 앱 비밀번호)
 
 배포 시 `.env` 파일 없이 위 변수만 환경에 설정하면 `OroraApplication`의 dotenv 로드는 생략되고 시스템 프로퍼티/환경변수만 사용할 수 있습니다.

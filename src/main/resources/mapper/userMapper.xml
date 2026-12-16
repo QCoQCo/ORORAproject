@@ -112,36 +112,10 @@
         WHERE id = #{id}
     </update>
 
-    <update id="updateUserRole">
-        UPDATE users
-        SET role_code = #{roleCode},
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = #{id}
-    </update>
-
     <delete id="deleteUser" parameterType="Long">
         DELETE FROM users
         WHERE id = #{id}
     </delete>
-
-    <select id="findByUsernameOrEmail" resultMap="UserResultMap">
-        SELECT 
-            u.id, u.login_id, u.username, u.email, u.password_hash, u.login_type_code, u.role_code, u.status_code, 
-            u.phone_number, u.address, u.birth_date, u.gender_code, u.join_date, u.last_login, 
-            u.created_at, u.updated_at,
-            COALESCE(
-                (SELECT image_url FROM user_profile_images WHERE user_id = u.id ORDER BY reg_time DESC LIMIT 1),
-                '/images/defaultProfile.png'
-            ) as profile_image
-        FROM users u
-        WHERE u.status_code = 'ACTIVE'
-        AND (
-            (#{username} IS NOT NULL AND #{username} != '' AND u.username = #{username})
-            OR
-            (#{email} IS NOT NULL AND #{email} != '' AND u.email = #{email})
-        )
-        LIMIT 1
-    </select>
 
     <update id="updatePassword">
         UPDATE users
@@ -161,6 +135,14 @@
             ) as profile_image
         FROM users u
         WHERE u.email = #{email} AND u.status_code = 'ACTIVE'
+        LIMIT 1
+    </select>
+
+    <!-- 상태와 관계없이 이메일로 계정 상태 조회 (정지 계정의 소셜 로그인 차단용) -->
+    <select id="findStatusByEmail" parameterType="String" resultType="String">
+        SELECT status_code
+        FROM users
+        WHERE email = #{email}
         LIMIT 1
     </select>
 </mapper>       

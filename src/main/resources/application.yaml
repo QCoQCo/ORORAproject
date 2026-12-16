@@ -36,6 +36,27 @@ spring:
                 max-age: 43200
                 same-site: lax
 
+    mail:
+        host: smtp.gmail.com
+        port: 587
+        username: ${MAIL_USERNAME:}
+        password: ${MAIL_PASSWORD:}
+        properties:
+            mail.smtp.auth: true
+            mail.smtp.starttls.enable: true
+            mail.smtp.starttls.required: true # 암호화 연결을 못 맺으면 평문으로 보내지 않고 실패
+            mail.smtp.connectiontimeout: 5000
+            mail.smtp.timeout: 5000
+            mail.smtp.writetimeout: 5000
+
+    # @Async 메일 발송용. 한 번에 하나씩 처리해 같은 계정의 재요청 제한이 동시 요청으로 뚫리지 않게 함
+    task:
+        execution:
+            pool:
+                core-size: 1
+                max-size: 1
+                queue-capacity: 50
+
 mybatis:
     mapper-locations: classpath:/mapper/*.xml
     config-location: classpath:/mybatis-config.xml
@@ -51,37 +72,6 @@ file:
         spotImgLocation: upload/spots # 관광지 이미지 저장 경로
         profileImgLocation: upload/profiles # 사용자 프로필 이미지 저장 경로
         reviewImgLocation: upload/reviews # 리뷰 이미지 저장 경로
-
-    security:
-        oauth2:
-            client:
-                registration:
-                    kakao:
-                        client-id: ${KAKAO_CLIENT_ID:}
-                        client-secret: ${KAKAO_CLIENT_SECRET:}
-                        redirect-uri: ${KAKAO_REDIRECT_URI:}
-                        authorization-grant-type: authorization_code
-                        client-name: Kakao
-                    google:
-                        client-id: ${GOOGLE_CLIENT_ID:}
-                        client-secret: ${GOOGLE_CLIENT_SECRET:}
-                        redirect-uri: ${GOOGLE_REDIRECT_URI:}
-                        scope:
-                            - email
-                            - profile
-                        authorization-grant-type: authorization_code
-                        client-name: Google
-                provider:
-                    kakao:
-                        authorization-uri: https://kauth.kakao.com/oauth/authorize
-                        token-uri: https://kauth.kakao.com/oauth/token
-                        user-info-uri: https://kapi.kakao.com/v2/user/me
-                        user-name-attribute: id
-                    google:
-                        authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
-                        token-uri: https://www.googleapis.com/oauth2/v4/token
-                        user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
-                        user-name-attribute: sub
 
 kakao:
     map:

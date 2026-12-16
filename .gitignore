@@ -43,3 +43,7 @@ out/
 ### Markdown Files ###
 # *.md
 /lsss
+/docs
+
+### User Upload Files ###
+/upload

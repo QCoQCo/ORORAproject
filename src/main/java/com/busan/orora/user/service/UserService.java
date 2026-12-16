@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.File;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -41,11 +42,11 @@ public class UserService {
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public void insertUser(UserDto userDto, String rawPassword) {
+    public void insertUser(UserDto userDto, String rawPassword) throws IOException {
         insertUser(userDto, rawPassword, null);
     }
 
-    public void insertUser(UserDto userDto, String rawPassword, MultipartFile profileImage) {
+    public void insertUser(UserDto userDto, String rawPassword, MultipartFile profileImage) throws IOException {
         // 비밀번호 암호화
         userDto.setPasswordHash(passwordEncoder.encode(rawPassword));
 
@@ -63,14 +64,21 @@ public class UserService {
             userDto.setJoinDate(LocalDateTime.now());
         }
 
-        // 사용자 정보 먼저 저장 (ID를 얻기 위해)
+        // 프로필 이미지 파일은 사용자 저장 전에 업로드
+        // (이미지가 아닌 파일이면 예외가 발생하여 회원가입이 진행되지 않음)
+        String oriImgName = null;
+        String imgName = null;
+        if (profileImage != null && !profileImage.isEmpty()) {
+            oriImgName = profileImage.getOriginalFilename();
+            imgName = fileService.uploadFile(profileImgLocation, oriImgName, profileImage.getBytes());
+        }
+
+        // 사용자 정보 저장 (ID를 얻기 위해)
         userMapper.insertUser(userDto);
 
-        // 프로필 이미지가 제공된 경우 저장
-        if (profileImage != null && !profileImage.isEmpty()) {
+        // 프로필 이미지가 제공된 경우 DB에 저장
+        if (imgName != null) {
             try {
-                String oriImgName = profileImage.getOriginalFilename();
-                String imgName = fileService.uploadFile(profileImgLocation, oriImgName, profileImage.getBytes());
                 String imgUrl = "/images/upload/profiles/" + imgName;
 
                 // user_profile_images 테이블에 저장
@@ -230,6 +238,17 @@ public class UserService {
             throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
         }
 
+        // 필수 항목 및 이메일 중복 검사
+        if (userDto.getUsername() == null || userDto.getUsername().trim().isEmpty()) {
+            throw new IllegalArgumentException("이름을 입력해주세요.");
+        }
+        if (userDto.getEmail() == null || userDto.getEmail().trim().isEmpty()) {
+            throw new IllegalArgumentException("이메일을 입력해주세요.");
+        }
+        if (!userDto.getEmail().equalsIgnoreCase(existingUser.getEmail()) && isEmailExists(userDto.getEmail())) {
+            throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
+        }
+
         // 업데이트할 정보 설정
         existingUser.setUsername(userDto.getUsername());
         existingUser.setEmail(userDto.getEmail());
@@ -259,17 +278,6 @@ public class UserService {
     @Transactional
     public void updateUserStatus(Long userId, String statusCode) {
         userMapper.updateUserStatus(userId, statusCode);
-    }
-
-    /**
-     * 사용자 권한을 업데이트합니다.
-     * 
-     * @param userId   사용자 ID
-     * @param roleCode 권한 코드 (MEMBER, VIP, ADMIN)
-     */
-    @Transactional
-    public void updateUserRole(Long userId, String roleCode) {
-        userMapper.updateUserRole(userId, roleCode);
     }
 
     /**
@@ -310,40 +318,6 @@ public class UserService {
     }
 
     /**
-     * 이름 또는 이메일로 사용자 아이디를 찾습니다.
-     * 
-     * @param username 사용자 이름
-     * @param email    사용자 이메일
-     * @return 사용자 DTO (아이디 찾기 성공 시), null (찾지 못한 경우)
-     */
-    public UserDto findUserByUsernameOrEmail(String username, String email) {
-        if ((username == null || username.trim().isEmpty()) &&
-                (email == null || email.trim().isEmpty())) {
-            return null;
-        }
-        return userMapper.findByUsernameOrEmail(username, email);
-    }
-
-    /**
-     * 아이디로 비밀번호를 재설정합니다.
-     * 
-     * @param loginId     사용자 로그인 ID
-     * @param newPassword 새로운 비밀번호
-     * @return 성공 여부
-     */
-    @Transactional
-    public boolean resetPassword(String loginId, String newPassword) {
-        UserDto user = userMapper.findByLoginId(loginId);
-        if (user == null) {
-            return false;
-        }
-
-        String encodedPassword = passwordEncoder.encode(newPassword);
-        userMapper.updatePassword(loginId, encodedPassword);
-        return true;
-    }
-
-    /**
      * 이메일로 사용자를 조회합니다 (소셜 로그인용).
      * 
      * @param email 사용자 이메일
@@ -368,7 +342,11 @@ public class UserService {
         if (email == null || email.trim().isEmpty()) {
             throw new IllegalArgumentException("소셜 로그인 시 이메일 정보가 필요합니다. (로그인 타입: " + loginTypeCode + ")");
         }
-        
+
+        // 정지·비활성화된 계정은 소셜 로그인으로도 로그인할 수 없음
+        // (findByEmail은 ACTIVE 계정만 찾으므로, 확인하지 않으면 같은 이메일로 새 계정을 만들려다 실패함)
+        assertNotRestricted(email);
+
         UserDto existingUser = userMapper.findByEmail(email);
         
         if (existingUser != null) {
@@ -398,6 +376,7 @@ public class UserService {
             // 이제 실제 이메일을 받을 수 있게 되었을 때, 같은 사용자로 연결되도록 임시 이메일 계정을 찾아 email을 갱신한다.
             if ("KAK".equalsIgnoreCase(loginTypeCode) && providerUserId != null && !providerUserId.trim().isEmpty()) {
                 String legacyTempEmail = "kakao_" + providerUserId.trim() + "@kakao.local";
+                assertNotRestricted(legacyTempEmail);
                 UserDto legacyUser = userMapper.findByEmail(legacyTempEmail);
                 if (legacyUser != null) {
                     legacyUser.setEmail(email);
@@ -428,6 +407,18 @@ public class UserService {
             
             userMapper.insertUser(newUser);
             return newUser;
+        }
+    }
+
+    /**
+     * 해당 이메일의 계정이 정지·비활성화 상태이면 예외를 던집니다.
+     *
+     * @throws IllegalStateException 이용이 제한된 계정인 경우
+     */
+    private void assertNotRestricted(String email) {
+        String statusCode = userMapper.findStatusByEmail(email);
+        if (statusCode != null && !"ACTIVE".equals(statusCode)) {
+            throw new IllegalStateException("이용이 제한된 계정입니다. 관리자에게 문의해주세요.");
         }
     }
 }
