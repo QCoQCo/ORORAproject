@@ -109,6 +109,7 @@ a:hover {
 .container #userName,
 .container #userEmail,
 .container #loginId,
+.container #verificationCode,
 .container #newPassword,
 .container #confirmPassword {
     width: 100%;
@@ -128,6 +129,7 @@ a:hover {
 .container #userName:focus,
 .container #userEmail:focus,
 .container #loginId:focus,
+.container #verificationCode:focus,
 .container #newPassword:focus,
 .container #confirmPassword:focus {
     outline: none;
@@ -140,6 +142,7 @@ a:hover {
 .container #userName::placeholder,
 .container #userEmail::placeholder,
 .container #loginId::placeholder,
+.container #verificationCode::placeholder,
 .container #newPassword::placeholder,
 .container #confirmPassword::placeholder {
     color: var(--neutral-400);
@@ -212,6 +215,16 @@ a:hover {
 
 .container button:active {
     transform: translateY(0);
+}
+
+.container button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.container [hidden] {
+    display: none;
 }
 
 .container .aboutLogin {

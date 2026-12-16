@@ -40,6 +40,8 @@
 12. [review_reports - 리뷰 신고 테이블](#12-review_reports---리뷰-신고-테이블)
 13. [spot_requests - 관광지/사진 추가 신청 테이블](#13-spot_requests---관광지사진-추가-신청-테이블)
 14. [comment_reports - 댓글 신고 테이블](#14-comment_reports---댓글-신고-테이블)
+15. [password_reset_codes - 비밀번호 재설정 코드 테이블](#15-password_reset_codes---비밀번호-재설정-코드-테이블)
+16. [auth_request_logs - 인증 요청 기록 테이블](#16-auth_request_logs---인증-요청-기록-테이블)
 
 ---
 
@@ -602,6 +604,59 @@
 
 -   `user_id` → `users.id` (ON DELETE CASCADE)
 -   `comment_id` → `review_comments.id` (ON DELETE CASCADE)
+
+---
+
+## 15. password_reset_codes - 비밀번호 재설정 코드 테이블
+
+### 개요
+
+비밀번호 재설정 인증 코드를 저장합니다. 코드 원문은 저장하지 않으며, 하루가 지난 행은 자동 삭제됩니다. (`db/account_recovery_migration.sql`)
+
+### 컬럼 정의(핵심)
+
+| 컬럼명        | 데이터 타입  | 제약조건                    | 기본값            | 설명                     |
+| ------------- | ------------ | --------------------------- | ----------------- | ------------------------ |
+| id            | INT          | PRIMARY KEY, AUTO_INCREMENT | -                 | 코드 ID                  |
+| user_id       | INT          | NOT NULL, FOREIGN KEY       | -                 | 대상 사용자              |
+| code_hash     | VARCHAR(255) | NOT NULL                    | -                 | 인증 코드의 BCrypt 해시  |
+| expires_at    | DATETIME     | NOT NULL                    | -                 | 만료 시각 (발급 후 10분) |
+| attempt_count | INT          | NOT NULL                    | 0                 | 확인 시도 횟수 (5회까지) |
+| used_at       | DATETIME     | -                           | NULL              | 사용 또는 무효화 시각    |
+| created_at    | DATETIME     | NOT NULL                    | CURRENT_TIMESTAMP | 발급 시각                |
+
+### 인덱스
+
+-   INDEX: idx_user_id_used_at (user_id, used_at)
+-   INDEX: idx_created_at (created_at)
+
+### 외래키 관계
+
+-   `user_id` → `users.id` (ON DELETE CASCADE)
+
+---
+
+## 16. auth_request_logs - 인증 요청 기록 테이블
+
+### 개요
+
+비밀번호 재설정·아이디 찾기의 요청 횟수 제한에 쓰는 기록입니다. IP와 이메일이 포함되므로 하루가 지난 행은 자동 삭제됩니다. (`db/account_recovery_migration.sql`)
+
+### 컬럼 정의(핵심)
+
+| 컬럼명     | 데이터 타입  | 제약조건                    | 기본값            | 설명                                                                  |
+| ---------- | ------------ | --------------------------- | ----------------- | --------------------------------------------------------------------- |
+| id         | BIGINT       | PRIMARY KEY, AUTO_INCREMENT | -                 | 기록 ID                                                               |
+| purpose    | VARCHAR(20)  | NOT NULL                    | -                 | RESET_REQUEST, RESET_VERIFY, FIND_ID_REQUEST, RESET_MAIL, FIND_ID_MAIL |
+| ip_address | VARCHAR(45)  | NOT NULL                    | -                 | 요청 IP                                                               |
+| email      | VARCHAR(255) | -                           | NULL              | 메일을 보낸 주소 (\*\_MAIL 기록에만 저장)                              |
+| created_at | DATETIME     | NOT NULL                    | CURRENT_TIMESTAMP | 기록 시각                                                             |
+
+### 인덱스
+
+-   INDEX: idx_purpose_ip_created_at (purpose, ip_address, created_at)
+-   INDEX: idx_purpose_email_created_at (purpose, email, created_at)
+-   INDEX: idx_created_at (created_at)
 
 ---
 
