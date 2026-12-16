@@ -63,6 +63,36 @@ class SessionUserRefreshFilterTest {
     }
 
     @Test
+    void 로그인한_뒤_비밀번호가_바뀌면_세션이_끊긴다() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        UserDto sessionUser = user("MEMBER", "ACTIVE");
+        sessionUser.setPasswordHash("old-hash");
+        UserDto latestUser = user("MEMBER", "ACTIVE");
+        latestUser.setPasswordHash("new-hash");
+        MockHttpServletRequest request = loggedInRequest("/api/reviews", session, sessionUser);
+        when(userService.getUserById(1L)).thenReturn(latestUser);
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    void 비밀번호가_그대로면_세션이_유지된다() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        UserDto sessionUser = user("MEMBER", "ACTIVE");
+        sessionUser.setPasswordHash("same-hash");
+        UserDto latestUser = user("MEMBER", "ACTIVE");
+        latestUser.setPasswordHash("same-hash");
+        MockHttpServletRequest request = loggedInRequest("/api/reviews", session, sessionUser);
+        when(userService.getUserById(1L)).thenReturn(latestUser);
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertFalse(session.isInvalid());
+    }
+
+    @Test
     void 삭제된_계정은_세션이_끊긴다() throws Exception {
         MockHttpSession session = new MockHttpSession();
         MockHttpServletRequest request = loggedInRequest("/pages/mypage/mypage", session, user("MEMBER", "ACTIVE"));

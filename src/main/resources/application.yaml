@@ -36,6 +36,27 @@ spring:
                 max-age: 43200
                 same-site: lax
 
+    mail:
+        host: smtp.gmail.com
+        port: 587
+        username: ${MAIL_USERNAME:}
+        password: ${MAIL_PASSWORD:}
+        properties:
+            mail.smtp.auth: true
+            mail.smtp.starttls.enable: true
+            mail.smtp.starttls.required: true # 암호화 연결을 못 맺으면 평문으로 보내지 않고 실패
+            mail.smtp.connectiontimeout: 5000
+            mail.smtp.timeout: 5000
+            mail.smtp.writetimeout: 5000
+
+    # @Async 메일 발송용. 한 번에 하나씩 처리해 같은 계정의 재요청 제한이 동시 요청으로 뚫리지 않게 함
+    task:
+        execution:
+            pool:
+                core-size: 1
+                max-size: 1
+                queue-capacity: 50
+
 mybatis:
     mapper-locations: classpath:/mapper/*.xml
     config-location: classpath:/mybatis-config.xml

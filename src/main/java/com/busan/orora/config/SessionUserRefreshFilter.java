@@ -23,6 +23,7 @@ import java.util.Objects;
  * 세션에 저장된 로그인 사용자 정보를 매 요청마다 DB의 최신 상태와 맞추는 필터.
  *
  * - 계정이 삭제되었거나 ACTIVE가 아니면(정지·비활성화) 세션을 끊고 비로그인 상태로 처리
+ * - 로그인한 뒤 비밀번호가 바뀌었으면 세션을 끊고 비로그인 상태로 처리 (재설정 전에 로그인된 기기 차단)
  * - 권한(role_code)이 바뀌었으면 세션 사용자 정보와 Spring Security 권한을 갱신
  *
  * Spring Security 필터 체인에서 세션의 인증 정보를 읽은 직후, 권한 검사 전에 실행됩니다.
@@ -66,8 +67,9 @@ public class SessionUserRefreshFilter extends OncePerRequestFilter {
     private void refreshSessionUser(HttpSession session, UserDto sessionUser) {
         UserDto latestUser = userService.getUserById(sessionUser.getId());
 
-        if (latestUser == null || !"ACTIVE".equals(latestUser.getStatusCode())) {
-            // 삭제·정지·비활성화된 계정: 세션을 끊고 이번 요청도 비로그인 상태로 처리
+        if (latestUser == null || !"ACTIVE".equals(latestUser.getStatusCode())
+                || !Objects.equals(latestUser.getPasswordHash(), sessionUser.getPasswordHash())) {
+            // 삭제·정지·비활성화되었거나 비밀번호가 바뀐 계정: 세션을 끊고 이번 요청도 비로그인 상태로 처리
             session.invalidate();
             SecurityContextHolder.clearContext();
             return;

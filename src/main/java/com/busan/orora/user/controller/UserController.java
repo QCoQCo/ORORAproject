@@ -7,7 +7,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ResponseCookie;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.task.TaskRejectedException;
 import com.busan.orora.common.util.SessionUtil;
+import com.busan.orora.user.service.AccountRecoveryService;
 import com.busan.orora.user.service.UserService;
 import com.busan.orora.user.dto.UserDto;
 import com.busan.orora.user.form.UserLoginForm;
@@ -37,8 +39,13 @@ public class UserController {
     /** 로그인 상태 유지 기간: 7일 (초 단위) */
     private static final int KEEP_LOGIN_SECONDS = 7 * 24 * 60 * 60;
 
+    private static final String TOO_MANY_REQUESTS_MESSAGE = "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.";
+
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private AccountRecoveryService accountRecoveryService;
 
     @Autowired
     private com.busan.orora.commoncode.service.CommonCodeService commonCodeService;
@@ -624,33 +631,36 @@ public class UserController {
     }
 
     // 아이디 찾기 API
+    // 응답으로 아이디를 돌려주지 않고 가입된 이메일로 보내며, 가입 여부와 관계없이 같은 응답을 반환
     @PostMapping("/api/auth/find-id")
     @ResponseBody
-    public Map<String, Object> findId(@RequestBody Map<String, String> request) {
+    public Map<String, Object> findId(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
 
         Map<String, Object> response = new HashMap<>();
 
         try {
-            String username = request.get("username");
             String email = request.get("email");
 
-            if ((username == null || username.trim().isEmpty()) &&
-                    (email == null || email.trim().isEmpty())) {
+            if (email == null || email.trim().isEmpty()) {
                 response.put("success", false);
-                response.put("message", "이름 또는 이메일을 입력해주세요.");
+                response.put("message", "이메일을 입력해주세요.");
                 return response;
             }
 
-            UserDto user = userService.findUserByUsernameOrEmail(username, email);
-
-            if (user != null) {
-                response.put("success", true);
-                response.put("loginId", user.getLoginId());
-                response.put("message", "아이디를 찾았습니다.");
-            } else {
+            String ipAddress = httpRequest.getRemoteAddr();
+            if (!accountRecoveryService.allowFindIdRequest(ipAddress)) {
                 response.put("success", false);
-                response.put("message", "일치하는 사용자 정보를 찾을 수 없습니다.");
+                response.put("message", TOO_MANY_REQUESTS_MESSAGE);
+                return response;
             }
+
+            try {
+                accountRecoveryService.sendLoginId(email.trim(), ipAddress);
+            } catch (TaskRejectedException e) {
+                logger.warn("아이디 찾기 메일 대기열이 가득 찼습니다.");
+            }
+            response.put("success", true);
+            response.put("message", "가입된 이메일이라면 아이디 안내 메일을 보냈습니다. 메일함을 확인해주세요.");
         } catch (Exception e) {
             response.put("success", false);
             response.put("message", ErrorMessages.userMessage(e, "아이디 찾기 중 오류가 발생했습니다."));
@@ -660,15 +670,112 @@ public class UserController {
         return response;
     }
 
-    // 비밀번호 재설정 API
-    // 본인 확인 없이 다른 사람의 비밀번호를 바꿀 수 있어, 이메일 인증을 도입할 때까지 막아 둠
-    @PostMapping("/api/auth/reset-password")
+    // 비밀번호 재설정 인증 코드 요청 API
+    // 일치 여부와 관계없이 같은 응답을 반환
+    @PostMapping("/api/auth/reset-password/request")
     @ResponseBody
-    public Map<String, Object> resetPassword() {
+    public Map<String, Object> requestPasswordReset(@RequestBody Map<String, String> request,
+            HttpServletRequest httpRequest) {
 
         Map<String, Object> response = new HashMap<>();
-        response.put("success", false);
-        response.put("message", "비밀번호 재설정 기능을 일시적으로 이용할 수 없습니다.");
+
+        try {
+            String loginId = request.get("loginId");
+            String email = request.get("email");
+
+            if (loginId == null || loginId.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "아이디를 입력해주세요.");
+                return response;
+            }
+
+            if (email == null || email.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "이메일을 입력해주세요.");
+                return response;
+            }
+
+            String ipAddress = httpRequest.getRemoteAddr();
+            if (!accountRecoveryService.allowResetRequest(ipAddress)) {
+                response.put("success", false);
+                response.put("message", TOO_MANY_REQUESTS_MESSAGE);
+                return response;
+            }
+
+            try {
+                accountRecoveryService.sendPasswordResetCode(loginId.trim(), email.trim(), ipAddress);
+            } catch (TaskRejectedException e) {
+                logger.warn("비밀번호 재설정 메일 대기열이 가득 찼습니다.");
+            }
+            response.put("success", true);
+            response.put("message", "입력하신 정보가 일치하면 인증 코드를 메일로 보냈습니다. 메일함을 확인해주세요.");
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", ErrorMessages.userMessage(e, "인증 코드 요청 중 오류가 발생했습니다."));
+            logger.error("인증 코드 요청 오류 발생", e);
+        }
+
+        return response;
+    }
+
+    // 비밀번호 재설정 API (이메일로 받은 인증 코드 확인 후 변경)
+    @PostMapping("/api/auth/reset-password")
+    @ResponseBody
+    public Map<String, Object> resetPassword(@RequestBody Map<String, String> request,
+            HttpServletRequest httpRequest) {
+
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            String loginId = request.get("loginId");
+            String code = request.get("code");
+            String newPassword = request.get("newPassword");
+
+            if (loginId == null || loginId.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "아이디를 입력해주세요.");
+                return response;
+            }
+
+            if (code == null || !code.trim().matches("\\d{6}")) {
+                response.put("success", false);
+                response.put("message", "인증 코드 6자리를 입력해주세요.");
+                return response;
+            }
+
+            if (newPassword == null || newPassword.trim().isEmpty()) {
+                response.put("success", false);
+                response.put("message", "새 비밀번호를 입력해주세요.");
+                return response;
+            }
+
+            if (newPassword.length() < 6 || newPassword.length() > 15) {
+                response.put("success", false);
+                response.put("message", "비밀번호는 6자 이상 15자 이하로 입력해주세요.");
+                return response;
+            }
+
+            if (!accountRecoveryService.allowCodeVerification(httpRequest.getRemoteAddr())) {
+                response.put("success", false);
+                response.put("message", TOO_MANY_REQUESTS_MESSAGE);
+                return response;
+            }
+
+            boolean success = accountRecoveryService.resetPassword(loginId.trim(), code.trim(), newPassword);
+
+            if (success) {
+                response.put("success", true);
+                response.put("message", "비밀번호가 성공적으로 재설정되었습니다.");
+            } else {
+                response.put("success", false);
+                response.put("message", "인증 코드가 올바르지 않거나 만료되었습니다.");
+            }
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", ErrorMessages.userMessage(e, "비밀번호 재설정 중 오류가 발생했습니다."));
+            logger.error("비밀번호 재설정 오류 발생", e);
+        }
+
         return response;
     }
 }

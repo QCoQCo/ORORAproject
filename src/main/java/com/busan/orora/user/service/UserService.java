@@ -318,21 +318,6 @@ public class UserService {
     }
 
     /**
-     * 이름 또는 이메일로 사용자 아이디를 찾습니다.
-     * 
-     * @param username 사용자 이름
-     * @param email    사용자 이메일
-     * @return 사용자 DTO (아이디 찾기 성공 시), null (찾지 못한 경우)
-     */
-    public UserDto findUserByUsernameOrEmail(String username, String email) {
-        if ((username == null || username.trim().isEmpty()) &&
-                (email == null || email.trim().isEmpty())) {
-            return null;
-        }
-        return userMapper.findByUsernameOrEmail(username, email);
-    }
-
-    /**
      * 이메일로 사용자를 조회합니다 (소셜 로그인용).
      * 
      * @param email 사용자 이메일

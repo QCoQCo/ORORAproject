@@ -25,6 +25,9 @@ public class OroraApplication {
 			System.setProperty("DB_PASSWORD", dotenv.get("DB_PASSWORD", "")); // 비밀번호는 기본값 없이 .env/환경변수로만 설정
 			// 카카오맵 API 키 전달 (.env에 KAKAO_MAP_API_KEY가 없으면 빈 값)
 			System.setProperty("KAKAO_MAP_API_KEY", dotenv.get("KAKAO_MAP_API_KEY", ""));
+			// 메일 발송 계정 전달 (Gmail 주소와 앱 비밀번호)
+			System.setProperty("MAIL_USERNAME", dotenv.get("MAIL_USERNAME", ""));
+			System.setProperty("MAIL_PASSWORD", dotenv.get("MAIL_PASSWORD", ""));
 			// OAuth2 환경변수 전달
 			String kakaoClientId = dotenv.get("KAKAO_CLIENT_ID", "");
 			String kakaoClientSecret = dotenv.get("KAKAO_CLIENT_SECRET", "");

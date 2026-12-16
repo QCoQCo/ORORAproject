@@ -149,6 +149,9 @@ mysql -u root -p arata_busan < db/common_code_schema.sql
 # 3. users 테이블에 login_type_code 컬럼 추가 (없으면 로그인/회원가입 오류)
 mysql -u root -p arata_busan < db/add_login_type_migration.sql
 
+# 3-1. 비밀번호 재설정·아이디 찾기 메일용 테이블 추가 (없으면 두 기능이 동작하지 않음)
+mysql -u root -p arata_busan < db/account_recovery_migration.sql
+
 # 4. 기본 데이터 삽입 (지역 16개, 관광지 id 1~6, 사용자 등 - Phase 3 데이터가 이 데이터에 의존)
 mysql -u root -p arata_busan < db/sample_data.sql
 

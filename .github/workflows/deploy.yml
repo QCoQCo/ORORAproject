@@ -79,4 +79,6 @@ jobs:
                         -e GOOGLE_CLIENT_SECRET="${{ secrets.GOOGLE_CLIENT_SECRET }}" \
                         -e GOOGLE_REDIRECT_URI="${{ secrets.GOOGLE_REDIRECT_URI }}" \
                         -e KAKAO_MAP_API_KEY="${{ secrets.KAKAO_MAP_API_KEY }}" \
+                        -e MAIL_USERNAME="${{ secrets.MAIL_USERNAME }}" \
+                        -e MAIL_PASSWORD="${{ secrets.MAIL_PASSWORD }}" \
                         ${{ secrets.DOCKER_USERNAME }}/orora_project:latest

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 앱과 DB의 시간대가 달라도 어긋나지 않도록 시각 계산은 모두 DB의 NOW()로 처리합니다. -->
+<mapper namespace="com.busan.orora.user.mapper.AccountRecoveryMapper">
+    <insert id="insertCode">
+        INSERT INTO password_reset_codes (user_id, code_hash, expires_at, created_at)
+        VALUES (#{userId}, #{codeHash}, DATE_ADD(NOW(), INTERVAL 10 MINUTE), NOW())
+    </insert>
+
+    <update id="invalidateCodes">
+        UPDATE password_reset_codes
+        SET used_at = NOW()
+        WHERE user_id = #{userId} AND used_at IS NULL
+    </update>
+
+    <select id="findActiveCode" resultType="com.busan.orora.user.dto.PasswordResetCodeDto">
+        SELECT id, user_id, code_hash
+        FROM password_reset_codes
+        WHERE user_id = #{userId}
+            AND used_at IS NULL
+            AND expires_at &gt; NOW()
+            AND attempt_count &lt; 5
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 동시 요청으로 5회 제한을 넘지 못하도록 조건과 증가를 한 문장으로 처리 -->
+    <update id="increaseAttempt">
+        UPDATE password_reset_codes
+        SET attempt_count = attempt_count + 1
+        WHERE id = #{id}
+            AND used_at IS NULL
+            AND expires_at &gt; NOW()
+            AND attempt_count &lt; 5
+    </update>
+
+    <!-- 동시 요청으로 같은 코드를 두 번 쓰지 못하도록 변경된 행 수로 확인 -->
+    <update id="markCodeUsed">
+        UPDATE password_reset_codes
+        SET used_at = NOW()
+        WHERE id = #{id} AND used_at IS NULL
+    </update>
+
+    <insert id="insertRequestLog">
+        INSERT INTO auth_request_logs (purpose, ip_address, email, created_at)
+        VALUES (#{purpose}, #{ipAddress}, #{email}, NOW())
+    </insert>
+
+    <select id="countByIp" resultType="int">
+        SELECT COUNT(*)
+        FROM auth_request_logs
+        WHERE purpose = #{purpose}
+            AND ip_address = #{ipAddress}
+            AND created_at &gt; DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
+    </select>
+
+    <select id="countByEmail" resultType="int">
+        SELECT COUNT(*)
+        FROM auth_request_logs
+        WHERE purpose = #{purpose}
+            AND email = #{email}
+            AND created_at &gt; DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
+    </select>
+
+    <delete id="deleteOldCodes">
+        DELETE FROM password_reset_codes
+        WHERE created_at &lt; DATE_SUB(NOW(), INTERVAL 1 DAY)
+    </delete>
+
+    <delete id="deleteOldRequestLogs">
+        DELETE FROM auth_request_logs
+        WHERE created_at &lt; DATE_SUB(NOW(), INTERVAL 1 DAY)
+    </delete>
+</mapper>
