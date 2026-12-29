@@ -99,7 +99,7 @@ Spring Boot + MySQL + 파일 업로드 구조를 기준으로 한 AWS 배포 단
 |------|------|------|
 | 8-1 | **첫 배포** | JAR 배포 후 애플리케이션 기동, 로그에서 DB 연결·OAuth 초기화 확인 |
 | 8-2 | **헬스 체크** | 메인 페이지, 로그인, API 호출이 정상 동작하는지 확인 |
-| 8-3 | **세션/쿠키** | `application-prod.yaml`에서 `server.servlet.session.cookie.secure: true` 등 운영 환경에 맞게 설정 |
+| 8-3 | **세션/쿠키** | `application-prod.yaml`에 `server.servlet.session.cookie.secure: true` 적용됨. `http://` 접속자는 로그인이 유지되지 않으므로 HTTP → HTTPS 전환(Cloudflare "Always Use HTTPS" 등) 필수 |
 | 8-4 | **모니터링** | CloudWatch 로그, RDS/EC2 지표, 알람 설정 |
 
 ---

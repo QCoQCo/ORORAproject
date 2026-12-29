@@ -6,3 +6,11 @@ spring:
         # 운영에서는 log4jdbc(모든 SQL과 조회 결과를 로그로 출력) 대신 MySQL 드라이버를 직접 사용
         driver-class-name: com.mysql.cj.jdbc.Driver
         url: jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
+
+server:
+    servlet:
+        session:
+            cookie:
+                # HTTPS에서만 세션 쿠키 전송. http://로 접속하면 로그인이 유지되지 않으므로
+                # Cloudflare의 "Always Use HTTPS"가 켜져 있어야 함
+                secure: true

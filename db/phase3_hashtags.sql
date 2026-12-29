@@ -1,6 +1,8 @@
 -- Phase 3-4: hashtags INSERT
 -- 중복 제거를 위해 INSERT IGNORE 사용
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 INSERT IGNORE INTO hashtags (name) VALUES
 ('10월'),

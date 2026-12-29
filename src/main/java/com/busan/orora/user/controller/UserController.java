@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ResponseCookie;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskRejectedException;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.user.service.AccountRecoveryService;
@@ -38,6 +39,10 @@ public class UserController {
 
     /** 로그인 상태 유지 기간: 7일 (초 단위) */
     private static final int KEEP_LOGIN_SECONDS = 7 * 24 * 60 * 60;
+
+    /** 세션 쿠키의 Secure 여부 (운영은 HTTPS라 true) */
+    @Value("${server.servlet.session.cookie.secure:false}")
+    private boolean secureSessionCookie;
 
     private static final String TOO_MANY_REQUESTS_MESSAGE = "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.";
 
@@ -141,11 +146,12 @@ public class UserController {
                     session.setMaxInactiveInterval(KEEP_LOGIN_SECONDS);
 
                     // 세션 쿠키도 7일 유지되도록 다시 발급
-                    // (application.yaml의 기본 세션 쿠키 max-age는 12시간이라 그대로 두면 12시간 뒤 로그아웃됨)
+                    // (기본 세션 쿠키는 max-age가 없어 그대로 두면 브라우저를 닫을 때 로그아웃됨)
                     ResponseCookie sessionCookie = ResponseCookie.from("JSESSIONID", session.getId())
                             .path("/")
                             .maxAge(KEEP_LOGIN_SECONDS)
                             .httpOnly(true)
+                            .secure(secureSessionCookie)
                             .sameSite("Lax")
                             .build();
                     response.addHeader(HttpHeaders.SET_COOKIE, sessionCookie.toString());

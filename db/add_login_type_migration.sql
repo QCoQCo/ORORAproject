@@ -1,10 +1,12 @@
 -- ============================================
 -- 로그인 타입 컬럼 추가 마이그레이션
--- Database: arata_busan
+-- Database: 운영 orora (HeatWave), 로컬 orora (compose.yaml)
 -- 설명: users 테이블에 login_type_code 컬럼 추가
 -- ============================================
 
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 -- 1. users 테이블에 login_type_code 컬럼 추가
 ALTER TABLE users 

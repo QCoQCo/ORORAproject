@@ -8,7 +8,7 @@
 
 - **백엔드**: Spring Boot 2.x, MyBatis, MySQL
 - **프론트엔드**: Thymeleaf 템플릿, Vanilla JavaScript, CSS3
-- **데이터베이스**: MySQL (arata_busan)
+- **데이터베이스**: MySQL (운영: HeatWave `orora`, 로컬: `compose.yaml`의 MySQL 컨테이너 `orora`)
 
 ---
 
@@ -137,34 +137,37 @@ tourist_spots (1) ──< (N) reviews
 
 ### 2.1 데이터 파일 위치 및 실행 순서
 
-**⚠️ 반드시 순서대로 실행**:
+**로컬 DB (권장)**: Docker로 MySQL을 띄우면 아래 스크립트가 순서대로 자동 실행됩니다.
 
 ```bash
-# 1. 메인 스키마 생성 (arata_busan DB를 직접 생성하므로 DB 이름을 지정하지 않음)
-mysql -u root -p < db/new_data_schema.sql
+cp .env.example .env        # 처음 한 번 (이미 .env가 있으면 DB_* 값만 .env.example과 같게 변경)
+docker compose up -d        # MySQL 컨테이너 실행 (localhost:3307, DB orora, 계정 orora_app)
+./gradlew bootRun           # 앱 실행
 
-# 2. 공통코드 테이블 생성
-mysql -u root -p arata_busan < db/common_code_schema.sql
-
-# 3. users 테이블에 login_type_code 컬럼 추가 (없으면 로그인/회원가입 오류)
-mysql -u root -p arata_busan < db/add_login_type_migration.sql
-
-# 3-1. 비밀번호 재설정·아이디 찾기 메일용 테이블 추가 (없으면 두 기능이 동작하지 않음)
-mysql -u root -p arata_busan < db/account_recovery_migration.sql
-
-# 4. 기본 데이터 삽입 (지역 16개, 관광지 id 1~6, 사용자 등 - Phase 3 데이터가 이 데이터에 의존)
-mysql -u root -p arata_busan < db/sample_data.sql
-
-# 5. Phase 3 데이터 삽입 (순서 중요!)
-mysql -u root -p arata_busan < db/phase3_tourist_spots.sql
-mysql -u root -p arata_busan < db/phase3_hashtags.sql
-mysql -u root -p arata_busan < db/phase3_tourist_spot_images.sql
-mysql -u root -p arata_busan < db/phase3_tourist_spot_hashtags.sql
-mysql -u root -p arata_busan < db/phase3_reviews.sql
+docker compose down -v && docker compose up -d   # 데이터를 모두 지우고 처음부터 다시 만들기
 ```
 
-> ⚠️ `sample_data.sql`의 사용자 비밀번호 해시는 형식만 맞춘 임의의 값이라 샘플 계정으로는 로그인할 수 없습니다.
-> 회원가입으로 계정을 만든 뒤, 관리자 계정이 필요하면 DB에서 `role_code`를 `ADMIN`으로 변경하세요.
+- 운영 DB(HeatWave `orora`)는 사설망이라 로컬에서 접속할 수 없습니다. 운영 접속 값은 GitHub Secrets(`ENV_DB_*`)에만 있습니다.
+- 스크립트에는 DB 이름(`USE ...`)을 적지 않습니다. 수동으로 실행할 때는 DB를 지정하세요.
+
+**수동 실행 순서** (Docker 없이 실행할 때, 빈 DB를 먼저 만든 뒤 순서대로):
+
+```bash
+mysql -u <계정> -p -e "CREATE DATABASE orora"
+mysql -u <계정> -p orora < db/new_data_schema.sql            # 1. 메인 스키마
+mysql -u <계정> -p orora < db/common_code_schema.sql         # 2. 공통코드
+mysql -u <계정> -p orora < db/add_login_type_migration.sql   # 3. users.login_type_code 추가 (없으면 로그인/회원가입 오류)
+mysql -u <계정> -p orora < db/account_recovery_migration.sql # 4. 아이디 찾기·비밀번호 재설정 테이블
+mysql -u <계정> -p orora < db/sample_data.sql                # 5. 기본 데이터 (지역 16개, 관광지 id 1~6, 사용자 6명 등)
+mysql -u <계정> -p orora < db/phase3_tourist_spots.sql       # 6~10. Phase 3 데이터 (순서 중요)
+mysql -u <계정> -p orora < db/phase3_hashtags.sql
+mysql -u <계정> -p orora < db/phase3_tourist_spot_images.sql
+mysql -u <계정> -p orora < db/phase3_tourist_spot_hashtags.sql
+mysql -u <계정> -p orora < db/phase3_reviews.sql
+```
+
+> `sample_data.sql`의 샘플 계정(admin, user001, vipuser, busan_lover)으로 로그인할 수 있습니다. 비밀번호는 `sample_data.sql`의 사용자 데이터 주석에 있습니다.
+> `sample_data.sql`은 로컬 개발용입니다. 운영 DB에는 실행하지 말고, 운영에는 마이그레이션 파일만 실행합니다.
 
 ### 2.2 데이터 파일 상세
 
@@ -731,7 +734,7 @@ private SpotImageService spotImageService;
 
 ### ⚠️ 데이터베이스 (설정 필요)
 
-- [ ] 데이터베이스 생성 (`arata_busan`)
+- [ ] 데이터베이스 생성 (`orora`, 로컬은 `docker compose up -d`)
 - [ ] 공통코드 스키마 실행 (`common_code_schema.sql`)
 - [ ] 메인 스키마 실행 (`new_data_schema.sql`)
 - [ ] Phase 3 데이터 삽입 (순서대로 실행)

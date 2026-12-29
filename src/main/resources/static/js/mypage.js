@@ -277,7 +277,7 @@ function initTabs() {
             const user = getCurrentUser();
             if (user) {
                 if (targetTab === 'requests') {
-                    loadUserRequests(user.id);
+                    loadUserRequests();
                 } else if (targetTab === 'spot-add') {
                     initSpotAddForm();
                 }
@@ -779,8 +779,8 @@ async function getSampleUserReviews(userId) {
 //     });
 // }
 
-// 사용자 신청 목록 로드
-async function loadUserRequests(userId) {
+// 내 신청 목록 로드 (서버가 로그인한 사용자의 신청만 반환)
+async function loadUserRequests() {
     const requestsList = document.getElementById('requests-list');
     const requestsCount = document.getElementById('requests-count');
 
@@ -789,14 +789,11 @@ async function loadUserRequests(userId) {
         '<div class="loading-state"><div class="loading-spinner"></div><p>신청 목록을 불러오는 중...</p></div>';
 
     try {
-        const response = await fetch(`/api/admin/spot-requests`);
+        const response = await fetch('/api/users/me/spot-requests');
         const data = await response.json();
 
         if (data.success && data.requests) {
-            // 현재 사용자의 신청만 필터링
-            const userRequests = data.requests.filter(
-                (req) => req.userId === userId || req.userId === String(userId),
-            );
+            const userRequests = data.requests;
 
             if (userRequests.length === 0) {
                 requestsList.innerHTML = `
@@ -830,7 +827,8 @@ async function loadUserRequests(userId) {
 
 // 신청 HTML 생성
 function createRequestHTML(request) {
-    const typeLabel = request.type === 'photo' ? '사진 추가' : '관광지 추가';
+    const typeLabels = { photo: '사진 추가', spot: '관광지 추가', edit: '정보 수정' };
+    const typeLabel = typeLabels[request.type] || '기타';
     const statusBadge = getRequestStatusBadge(request.status);
     const createdAt = formatRequestDate(request.createdAt);
     const description = escapeHtml(request.description || '-');
@@ -964,7 +962,7 @@ async function cancelRequest(requestId) {
         if (data.success) {
             alert('신청이 취소되었습니다.');
             // 신청 목록 다시 로드
-            await loadUserRequests(user.id);
+            await loadUserRequests();
         } else {
             alert('신청 취소에 실패했습니다: ' + (data.message || '알 수 없는 오류'));
         }

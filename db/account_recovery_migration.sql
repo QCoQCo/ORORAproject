@@ -1,11 +1,13 @@
 -- ============================================
 -- 비밀번호 재설정·아이디 찾기 메일 기능 마이그레이션
--- Database: arata_busan
+-- Database: 운영 orora (HeatWave), 로컬 orora (compose.yaml)
 -- 설명: 인증 코드와 요청 기록을 저장하는 테이블 추가
 -- 시각은 모두 DB의 NOW() 기준으로 저장하고 비교합니다.
 -- ============================================
 
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 -- 1. 비밀번호 재설정 인증 코드 (코드 원문은 저장하지 않음)
 CREATE TABLE password_reset_codes (

@@ -32,6 +32,7 @@ import org.slf4j.LoggerFactory;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -431,6 +432,54 @@ public class SpotController {
             response.put("message", ErrorMessages.userMessage(e, "신청 중 오류가 발생했습니다."));
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
         }
+    }
+
+    /**
+     * 내 신청 목록 조회 API (마이페이지용)
+     * 사용자는 요청 값이 아닌 세션에서 확인하므로 본인의 신청만 조회됩니다.
+     * @return 신청 목록 (최신순)
+     */
+    @GetMapping("/users/me/spot-requests")
+    public ResponseEntity<Map<String, Object>> getMySpotRequests(HttpServletRequest httpRequest) {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            Long userId = SessionUtil.getLoginUserId(httpRequest);
+            if (userId == null) {
+                response.put("success", false);
+                response.put("message", "로그인이 필요합니다.");
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+            }
+
+            List<Map<String, Object>> requests = spotRequestService.getRequestsByUserId(userId).stream()
+                    .map(this::toMyRequestMap)
+                    .collect(Collectors.toList());
+
+            response.put("success", true);
+            response.put("requests", requests);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            logger.error("내 신청 목록 조회 중 오류 발생", e);
+            response.put("success", false);
+            response.put("message", ErrorMessages.userMessage(e, "신청 목록을 불러오는 중 오류가 발생했습니다."));
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    private Map<String, Object> toMyRequestMap(SpotRequestDto request) {
+        Map<String, Object> requestMap = new HashMap<>();
+        requestMap.put("id", request.getId());
+        requestMap.put("type", request.getRequestType());
+        // 관광지 추가 신청은 승인 전이라 연결된 관광지가 없으므로 신청한 이름을 사용
+        requestMap.put("spotName", request.getSpotName() != null ? request.getSpotName() : request.getSpotTitle());
+        requestMap.put("imageUrl", request.getImageUrl());
+        requestMap.put("description", request.getDescription());
+        requestMap.put("status", request.getStatus());
+        requestMap.put("rejectReason", request.getRejectReason());
+        // DB 시각은 UTC이므로 시간대를 붙여 보냄 (없으면 화면에서 한국 시간으로 잘못 해석됨)
+        requestMap.put("createdAt",
+                request.getCreatedAt() != null ? request.getCreatedAt().atOffset(ZoneOffset.UTC).toString() : null);
+        return requestMap;
     }
 
     /**
