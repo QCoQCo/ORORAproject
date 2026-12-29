@@ -1,5 +1,5 @@
 -- Phase 3-5: tourist_spot_hashtags INSERT
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
 
 -- 주의: hashtag_id는 실제 DB에서 조회하여 사용해야 합니다.
 -- 아래 쿼리로 해시태그 ID 매핑을 확인하세요:

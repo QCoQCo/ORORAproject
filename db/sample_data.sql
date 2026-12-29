@@ -1,8 +1,8 @@
 -- 부산 관광 가이드 샘플 데이터 (공통코드 적용 버전)
--- Database: arata_busan
+-- Database: 로컬 개발용 (운영 DB에는 실행하지 마세요)
 -- 주의: common_code_schema.sql을 먼저 실행해야 합니다!
 
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
 
 -- ============================================
 -- 1. 지역 데이터 (4개)
@@ -44,14 +44,16 @@ INSERT INTO hashtags (name) VALUES
 -- ============================================
 -- 3. 사용자 데이터 (6개)
 -- ============================================
+-- 로컬 개발용 비밀번호: 6개 계정 모두 orora1234! (BCrypt 해시로 저장, 운영 DB에서는 쓰지 않는 값)
+-- 로그인 가능한 계정: admin(관리자), user001, vipuser, busan_lover / testuser는 INACTIVE, suspended_user는 SUSPENDED라 로그인 불가
 -- 공통코드 사용: role_code (ADMIN, VIP, MEMBER), status_code (ACTIVE, INACTIVE, SUSPENDED), gender_code (MALE, FEMALE, OTHER)
 INSERT INTO users (login_id, username, email, password_hash, role_code, status_code, phone_number, address, birth_date, gender_code, join_date, last_login) VALUES
-('admin', '관리자', 'admin@busan.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'ADMIN', 'ACTIVE', '010-1234-5678', '부산광역시 해운대구', '1985-03-15', 'MALE', '2024-01-01', '2024-12-19 10:30:00'),
-('user001', '홍길동', 'user001@gmail.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'MEMBER', 'ACTIVE', '010-2345-6789', '부산광역시 중구', '1990-07-22', 'MALE', '2024-02-15', '2024-12-18 14:20:00'),
-('vipuser', '김영희', 'vip@example.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'VIP', 'ACTIVE', '010-3456-7890', '부산광역시 수영구', '1988-11-08', 'FEMALE', '2024-03-10', '2024-12-17 16:45:00'),
-('testuser', '이철수', 'test@test.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'MEMBER', 'INACTIVE', '010-4567-8901', '부산광역시 동래구', '1995-01-30', 'MALE', '2024-04-20', '2024-11-15 09:15:00'),
-('suspended_user', '박민수', 'suspended@example.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'MEMBER', 'SUSPENDED', '010-5678-9012', '부산광역시 해운대구', '1992-09-12', 'MALE', '2024-05-05', '2024-10-01 11:30:00'),
-('busan_lover', '최지영', 'busan.lover@naver.com', '$2b$10$rQZ8K9mN2pL3qR4sT5uV6w', 'VIP', 'ACTIVE', '010-6789-0123', '부산광역시 수영구', '1987-04-18', 'FEMALE', '2024-06-01', '2024-12-16 13:25:00');
+('admin', '관리자', 'admin@busan.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'ADMIN', 'ACTIVE', '010-1234-5678', '부산광역시 해운대구', '1985-03-15', 'MALE', '2024-01-01', '2024-12-19 10:30:00'),
+('user001', '홍길동', 'user001@gmail.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'MEMBER', 'ACTIVE', '010-2345-6789', '부산광역시 중구', '1990-07-22', 'MALE', '2024-02-15', '2024-12-18 14:20:00'),
+('vipuser', '김영희', 'vip@example.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'VIP', 'ACTIVE', '010-3456-7890', '부산광역시 수영구', '1988-11-08', 'FEMALE', '2024-03-10', '2024-12-17 16:45:00'),
+('testuser', '이철수', 'test@test.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'MEMBER', 'INACTIVE', '010-4567-8901', '부산광역시 동래구', '1995-01-30', 'MALE', '2024-04-20', '2024-11-15 09:15:00'),
+('suspended_user', '박민수', 'suspended@example.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'MEMBER', 'SUSPENDED', '010-5678-9012', '부산광역시 해운대구', '1992-09-12', 'MALE', '2024-05-05', '2024-10-01 11:30:00'),
+('busan_lover', '최지영', 'busan.lover@naver.com', '$2y$10$kiTwd18QsdUIrV3SK2JMsODpApMXoXgR6heW7g6cVApnq3rqvhXbq', 'VIP', 'ACTIVE', '010-6789-0123', '부산광역시 수영구', '1987-04-18', 'FEMALE', '2024-06-01', '2024-12-16 13:25:00');
 
 -- ============================================
 -- 4. 관광지 데이터 (6개)
@@ -149,42 +151,42 @@ INSERT INTO review_reports (user_id, review_id, reason, status_code) VALUES
 -- ============================================
 -- 테스트용 조회 쿼리
 -- ============================================
-SELECT * FROM regions;
-SELECT * FROM hashtags;
-SELECT * FROM users;
-SELECT * FROM user_profile_images;
-SELECT * FROM tourist_spots;
-SELECT * FROM tourist_spot_images;
-SELECT * FROM tourist_spot_hashtags;
-SELECT * FROM reviews;
-SELECT * FROM review_images;
-SELECT * FROM tourist_spot_likes;
-SELECT * FROM review_likes;
-SELECT * FROM review_comments;
-SELECT * FROM review_reports;
+-- SELECT * FROM regions;
+-- SELECT * FROM hashtags;
+-- SELECT * FROM users;
+-- SELECT * FROM user_profile_images;
+-- SELECT * FROM tourist_spots;
+-- SELECT * FROM tourist_spot_images;
+-- SELECT * FROM tourist_spot_hashtags;
+-- SELECT * FROM reviews;
+-- SELECT * FROM review_images;
+-- SELECT * FROM tourist_spot_likes;
+-- SELECT * FROM review_likes;
+-- SELECT * FROM review_comments;
+-- SELECT * FROM review_reports;
 
 -- ============================================
 -- 테스트용 복잡한 조회 쿼리
 -- ============================================
-SELECT * FROM tourist_spots WHERE region_id = 1;
+-- SELECT * FROM tourist_spots WHERE region_id = 1;
 
 
 
 -- ============================================
--- 데이터베이스 비우는 쿼리
+-- 데이터베이스 비우는 쿼리 (실수로 실행되지 않도록 주석 처리. 로컬은 docker compose down -v로 초기화)
 -- ============================================
-DROP DATABASE arata_busan;
+-- DROP DATABASE arata_busan;
 
 
-TRUNCATE TABLE users;
-TRUNCATE TABLE user_profile_images;
-TRUNCATE TABLE tourist_spots;
-TRUNCATE TABLE tourist_spot_images;
-TRUNCATE TABLE hashtags;
-TRUNCATE TABLE tourist_spot_hashtags;
-TRUNCATE TABLE reviews;
-TRUNCATE TABLE review_images;
-TRUNCATE TABLE tourist_spot_likes;
-TRUNCATE TABLE review_likes;
-TRUNCATE TABLE review_comments;
-TRUNCATE TABLE review_reports;
+-- TRUNCATE TABLE users;
+-- TRUNCATE TABLE user_profile_images;
+-- TRUNCATE TABLE tourist_spots;
+-- TRUNCATE TABLE tourist_spot_images;
+-- TRUNCATE TABLE hashtags;
+-- TRUNCATE TABLE tourist_spot_hashtags;
+-- TRUNCATE TABLE reviews;
+-- TRUNCATE TABLE review_images;
+-- TRUNCATE TABLE tourist_spot_likes;
+-- TRUNCATE TABLE review_likes;
+-- TRUNCATE TABLE review_comments;
+-- TRUNCATE TABLE review_reports;

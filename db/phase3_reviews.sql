@@ -1,5 +1,5 @@
 -- Phase 3-6: reviews INSERT
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
 
 -- 리뷰 INSERT (일광해수욕장 리뷰는 제외)
 INSERT INTO reviews (user_id, tourist_spot_id, title, content, rating, is_approved, created_at, updated_at) VALUES

@@ -13,9 +13,9 @@ spring:
         url: jdbc:log4jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
-        # url: jdbc:log4jdbc:mysql://localhost:3306/arata_busan?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
-        # username: root
-        # password: 1111
+        # url: jdbc:log4jdbc:mysql://localhost:3307/orora?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
+        # username: orora_app
+        # password: (.env.example 참고)
         hikari:
             connection-timeout: 30000
             maximum-pool-size: 10

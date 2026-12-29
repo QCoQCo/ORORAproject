@@ -1,5 +1,5 @@
 -- Phase 3-3: tourist_spot_images INSERT
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
 
 INSERT INTO tourist_spot_images (img_name, ori_img_name, tourist_spot_id, image_url, rep_img_yn) VALUES
 ('2025(4).jpg', '2025(4).jpg', 7, '/images/2025(4).jpg', 'Y'),
