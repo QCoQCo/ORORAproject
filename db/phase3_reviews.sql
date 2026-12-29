@@ -1,5 +1,7 @@
 -- Phase 3-6: reviews INSERT
 -- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 -- 리뷰 INSERT (일광해수욕장 리뷰는 제외)
 INSERT INTO reviews (user_id, tourist_spot_id, title, content, rating, is_approved, created_at, updated_at) VALUES

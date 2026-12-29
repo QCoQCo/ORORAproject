@@ -28,13 +28,6 @@ spring:
         multipart:
             max-file-size: 10MB
             max-request-size: 10MB
-        session:
-            timeout: 12h
-            cookie:
-                http-only: true
-                secure: false
-                max-age: 43200
-                same-site: lax
 
     mail:
         host: smtp.gmail.com
@@ -56,6 +49,20 @@ spring:
                 core-size: 1
                 max-size: 1
                 queue-capacity: 50
+
+# 세션 설정은 spring.servlet이 아니라 server.servlet 아래에 있어야 적용됨
+server:
+    servlet:
+        session:
+            timeout: 30m # 기본값. 로그인 유지(7일)와 소셜 로그인(12시간)은 로그인할 때 코드에서 늘림
+            cookie:
+                # max-age를 두지 않음: 브라우저를 닫으면 로그아웃 (로그인 유지를 선택하면 UserController가 7일짜리로 다시 발급)
+                http-only: true
+                same-site: lax
+                secure: false # 로컬은 HTTP. 운영은 application-prod.yaml에서 true
+    tomcat:
+        # 앱은 프록시(Cloudflare) 뒤에서 HTTP로 요청을 받으므로, 이동 주소를 http://로 만들지 않고 경로만 보냄
+        use-relative-redirects: true
 
 mybatis:
     mapper-locations: classpath:/mapper/*.xml

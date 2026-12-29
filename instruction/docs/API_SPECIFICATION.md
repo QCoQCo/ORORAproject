@@ -632,18 +632,45 @@
 
 ### 6. 신청 취소
 
-- **엔드포인트**: `DELETE /api/spot-requests/{requestId}?userId={userId}`
-- **설명**: 사용자가 본인의 신청을 취소
+- **엔드포인트**: `DELETE /api/spot-requests/{requestId}`
+- **설명**: 사용자가 본인의 대기중인 신청을 취소 (로그인 필요, 본인 여부는 세션으로 확인)
 - **경로 파라미터**:
     - `requestId` (required): 신청 ID
-- **쿼리 파라미터**:
-    - `userId` (required): 사용자 ID (본인 확인용)
 - **응답 형식**:
 
 ```json
 {
     "success": true,
     "message": "신청이 취소되었습니다."
+}
+```
+
+### 7. 내 신청 목록 조회
+
+- **엔드포인트**: `GET /api/users/me/spot-requests`
+- **설명**: 로그인한 사용자 본인의 신청 목록을 최신순으로 조회 (마이페이지 "내 신청관리"). 사용자는 세션으로 확인하며 다른 사용자의 신청은 조회할 수 없음
+- **응답 필드 참고**:
+    - `type`: `photo`(사진 추가), `spot`(관광지 추가), `edit`(정보 수정)
+    - `status`: `pending`, `approved`, `rejected`
+    - `imageUrl`: 여러 장이면 쉼표로 구분
+    - `createdAt`: 시간대를 포함한 UTC 시각
+- **응답 형식**:
+
+```json
+{
+    "success": true,
+    "requests": [
+        {
+            "id": 1,
+            "type": "photo",
+            "spotName": "해운대 해수욕장",
+            "imageUrl": "/images/upload/spots/uuid.jpg",
+            "description": "사진 설명",
+            "status": "rejected",
+            "rejectReason": "사진이 흐립니다.",
+            "createdAt": "2026-12-30T03:00:00Z"
+        }
+    ]
 }
 ```
 

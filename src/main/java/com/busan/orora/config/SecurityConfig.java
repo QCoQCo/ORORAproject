@@ -11,18 +11,32 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
+
+    private static final String LOGIN_PAGE = "/pages/login/login";
+
+    /** 소셜 로그인 세션 유지 시간: 12시간 (초 단위) */
+    private static final int SOCIAL_LOGIN_SESSION_SECONDS = 12 * 60 * 60;
 
     @Autowired(required = false)
     private CustomOAuth2UserService customOAuth2UserService;
@@ -63,7 +77,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/search/**").permitAll() // 검색 API
                         // 나머지 API는 인증 필요 (리뷰 작성, 좋아요 등)
                         .requestMatchers("/api/**").authenticated()
-                        .anyRequest().authenticated());
+                        .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(loginEntryPoint()));
 
         // OAuth2 로그인 설정
         // ClientRegistrationRepository가 있을 때만 OAuth2 로그인 활성화
@@ -78,7 +93,7 @@ public class SecurityConfig {
                 logger.debug("Error checking registered clients", e);
             }
             http.oauth2Login(oauth2 -> {
-                oauth2.loginPage("/pages/login/login");
+                oauth2.loginPage(LOGIN_PAGE);
                 oauth2.successHandler(authenticationSuccessHandler());
                 oauth2.failureHandler(oauth2FailureHandler());
                 if (customOAuth2UserService != null) {
@@ -104,10 +119,27 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationSuccessHandler authenticationSuccessHandler() {
-        SimpleUrlAuthenticationSuccessHandler handler = new SimpleUrlAuthenticationSuccessHandler();
+        SimpleUrlAuthenticationSuccessHandler handler = new SimpleUrlAuthenticationSuccessHandler() {
+            @Override
+            public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
+                    Authentication authentication) throws IOException, ServletException {
+                request.getSession().setMaxInactiveInterval(SOCIAL_LOGIN_SESSION_SECONDS);
+                super.onAuthenticationSuccess(request, response, authentication);
+            }
+        };
         handler.setDefaultTargetUrl("/");
         handler.setUseReferer(false);
         return handler;
+    }
+
+    /**
+     * 로그인이 필요한 요청을 로그인 페이지로 보냅니다.
+     * 앱은 프록시 뒤에서 HTTP로 요청을 받아 전체 주소를 만들면 http://가 되므로, 경로만 보내 접속 중인 주소(HTTPS)를 유지합니다.
+     */
+    private AuthenticationEntryPoint loginEntryPoint() {
+        LoginUrlAuthenticationEntryPoint entryPoint = new LoginUrlAuthenticationEntryPoint(LOGIN_PAGE);
+        entryPoint.setFavorRelativeUris(true);
+        return entryPoint;
     }
 
     /**
@@ -120,7 +152,7 @@ public class SecurityConfig {
             if (!restricted) {
                 logger.warn("소셜 로그인 실패: {}", exception.getMessage());
             }
-            response.sendRedirect(request.getContextPath() + "/pages/login/login?error="
+            response.sendRedirect(request.getContextPath() + LOGIN_PAGE + "?error="
                     + (restricted ? "restricted" : "social"));
         };
     }

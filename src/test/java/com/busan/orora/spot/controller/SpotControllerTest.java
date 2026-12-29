@@ -6,6 +6,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -24,13 +26,14 @@ import com.busan.orora.commoncode.service.CommonCodeService;
 import com.busan.orora.hashtag.service.HashtagService;
 import com.busan.orora.region.service.RegionService;
 import com.busan.orora.spot.dto.SpotDto;
+import com.busan.orora.spot.dto.SpotRequestDto;
 import com.busan.orora.spot.service.SpotImageService;
 import com.busan.orora.spot.service.SpotRequestService;
 import com.busan.orora.spot.service.SpotService;
 import com.busan.orora.user.dto.UserDto;
 
 /**
- * 관광지 상세 API의 비활성 관광지/카테고리 접근 제한 테스트
+ * 관광지 상세 API의 비활성 관광지/카테고리 접근 제한, 내 신청 목록 조회 테스트
  * (관리자 여부는 요청 파라미터가 아닌 세션으로 판단)
  */
 @ExtendWith(MockitoExtension.class)
@@ -136,6 +139,37 @@ class SpotControllerTest {
         ResponseEntity<Map<String, Object>> response = spotController.getTouristSpotDetail(1L, requestAs(null));
 
         assertEquals(200, response.getStatusCode().value());
+    }
+
+    @Test
+    void 내_신청_목록은_요청_값이_아닌_로그인한_사용자로_조회한다() {
+        SpotRequestDto dto = new SpotRequestDto();
+        dto.setId(5L);
+        dto.setRequestType("spot");
+        dto.setSpotTitle("새 관광지");
+        dto.setStatus("rejected");
+        dto.setRejectReason("중복 신청");
+        dto.setCreatedAt(LocalDateTime.of(2026, 12, 30, 3, 0));
+        when(spotRequestService.getRequestsByUserId(10L)).thenReturn(List.of(dto));
+        MockHttpServletRequest request = requestAs("MEMBER");
+        request.setParameter("userId", "2");
+
+        ResponseEntity<Map<String, Object>> response = spotController.getMySpotRequests(request);
+
+        assertEquals(200, response.getStatusCode().value());
+        Map<?, ?> item = (Map<?, ?>) ((List<?>) response.getBody().get("requests")).get(0);
+        assertEquals("새 관광지", item.get("spotName"));
+        assertEquals("중복 신청", item.get("rejectReason"));
+        assertEquals("2026-12-30T03:00Z", item.get("createdAt"));
+        verify(spotRequestService, never()).getAllRequests();
+    }
+
+    @Test
+    void 내_신청_목록은_비로그인이면_401() {
+        ResponseEntity<Map<String, Object>> response = spotController.getMySpotRequests(requestAs(null));
+
+        assertEquals(401, response.getStatusCode().value());
+        verify(spotRequestService, never()).getRequestsByUserId(any());
     }
 
     private SpotDto spot(boolean active) {
