@@ -1,6 +1,8 @@
 -- Phase 3-2: tourist_spots INSERT
 -- 기존 데이터(id: 1-6) 뒤에 추가
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 INSERT INTO tourist_spots (region_id, title, description, link_url, category_code, is_active, view_count) VALUES
 (1, '해동 용궁사', '바다 위에 세워진 아름다운 사찰입니다. 일출 명소로도 유명하며 독특한 위치로 많은 관광객이 찾습니다.', NULL, 'CULTURE', TRUE, 0),

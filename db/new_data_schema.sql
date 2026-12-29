@@ -1,12 +1,13 @@
 -- 부산 관광 가이드 데이터베이스 스키마
--- Database: arata_busan
+-- Database: 운영 orora (HeatWave), 로컬 orora (compose.yaml)
 -- 
 -- 주의: 이 스키마는 공통코드 테이블(common_code_groups, common_codes)을 사용합니다.
 -- 공통코드 테이블 스키마는 common_code_schema.sql 파일을 참조하세요.
 -- ENUM 대신 VARCHAR로 코드값을 저장하며, 공통코드 테이블의 코드값을 참조합니다.
 -- 
-CREATE DATABASE arata_busan;
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 -- 1. 지역 테이블
 CREATE TABLE regions (
@@ -257,48 +258,8 @@ CREATE TABLE comment_reports (
     INDEX idx_status_code (status_code)
 );
 
--- 만들었던 테이블 지우는 명령어
-DROP TABLE IF EXISTS regions;
-DROP TABLE IF EXISTS tourist_spots;
-DROP TABLE IF EXISTS tourist_spot_images;
-DROP TABLE IF EXISTS hashtags;
-DROP TABLE IF EXISTS tourist_spot_hashtags;
-DROP TABLE IF EXISTS users;
-DROP TABLE IF EXISTS user_profile_images;
-DROP TABLE IF EXISTS reviews;
-DROP TABLE IF EXISTS review_likes;
-DROP TABLE IF EXISTS review_comments;
-DROP TABLE IF EXISTS review_reports;
-DROP TABLE IF EXISTS review_images;
-DROP TABLE IF EXISTS tourist_spot_likes;
-DROP TABLE IF EXISTS spot_requests;
-
-ALTER TABLE regions MODIFY COLUMN sigungu_code INT UNIQUE AFTER name;
-
--- 기존 테이블에 위도/경도 필드 추가 (이미 테이블이 존재하는 경우)
-ALTER TABLE tourist_spots 
-ADD COLUMN latitude DECIMAL(10, 8) COMMENT '위도 (카카오맵 위치 정보)' AFTER category_code,
-ADD COLUMN longitude DECIMAL(11, 8) COMMENT '경도 (카카오맵 위치 정보)' AFTER latitude;
-
-ALTER TABLE tourist_spots MODIFY COLUMN latitude DECIMAL(10, 8) COMMENT '위도 (카카오맵 위치 정보)' AFTER category_code;
-ALTER TABLE tourist_spots MODIFY COLUMN longitude DECIMAL(11, 8) COMMENT '경도 (카카오맵 위치 정보)' AFTER latitude;
-ALTER TABLE tourist_spots MODIFY COLUMN address VARCHAR(80) COMMENT '주소' AFTER longitude;
-
-DESCRIBE tourist_spots;
-
--- 위도/경도 인덱스 추가
-ALTER TABLE tourist_spots ADD INDEX idx_latitude_longitude (latitude, longitude);
-
--- spot_requests 테이블에 위치 정보 컬럼 추가 (관광지 추가 신청 시 사용)
-ALTER TABLE spot_requests 
-ADD COLUMN latitude DECIMAL(10, 8) COMMENT '위도 (카카오맵 위치 정보)' AFTER hashtags,
-ADD COLUMN longitude DECIMAL(11, 8) COMMENT '경도 (카카오맵 위치 정보)' AFTER latitude,
-ADD COLUMN address VARCHAR(200) COMMENT '주소' AFTER longitude;
-
-ALTER TABLE spot_requests MODIFY COLUMN latitude DECIMAL(10, 8) COMMENT '위도 (카카오맵 위치 정보)' AFTER hashtags;
-ALTER TABLE spot_requests MODIFY COLUMN longitude DECIMAL(11, 8) COMMENT '경도 (카카오맵 위치 정보)' AFTER latitude;
-ALTER TABLE spot_requests MODIFY COLUMN address VARCHAR(200) COMMENT '주소' AFTER longitude;
-
+-- 참고: 위도/경도·주소 컬럼 추가 등 예전 ALTER 문은 위 CREATE TABLE에 이미 반영되어 있어 삭제했습니다.
+-- 로컬 DB를 처음부터 다시 만들려면: docker compose down -v && docker compose up -d
 
 -- -- 7. 축제/이벤트 테이블
 -- CREATE TABLE festivals (

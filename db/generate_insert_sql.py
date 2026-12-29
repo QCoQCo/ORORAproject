@@ -113,24 +113,24 @@ def main():
     with open(spots_sql, 'w', encoding='utf-8') as f:
         f.write("-- Phase 3-2: tourist_spots INSERT\n")
         f.write("-- 기존 데이터(id: 1-6) 뒤에 추가\n")
-        f.write("USE arata_busan;\n\n")
+        f.write("-- DB 이름은 실행할 때 지정 (USE 문 없음)\nSET NAMES utf8mb4;\n\n")
     
     with open(images_sql, 'w', encoding='utf-8') as f:
         f.write("-- Phase 3-3: tourist_spot_images INSERT\n")
-        f.write("USE arata_busan;\n\n")
+        f.write("-- DB 이름은 실행할 때 지정 (USE 문 없음)\nSET NAMES utf8mb4;\n\n")
     
     with open(hashtags_sql, 'w', encoding='utf-8') as f:
         f.write("-- Phase 3-4: hashtags INSERT\n")
         f.write("-- 중복 제거를 위해 INSERT IGNORE 사용\n")
-        f.write("USE arata_busan;\n\n")
+        f.write("-- DB 이름은 실행할 때 지정 (USE 문 없음)\nSET NAMES utf8mb4;\n\n")
     
     with open(spot_hashtags_sql, 'w', encoding='utf-8') as f:
         f.write("-- Phase 3-5: tourist_spot_hashtags INSERT\n")
-        f.write("USE arata_busan;\n\n")
+        f.write("-- DB 이름은 실행할 때 지정 (USE 문 없음)\nSET NAMES utf8mb4;\n\n")
     
     with open(reviews_sql, 'w', encoding='utf-8') as f:
         f.write("-- Phase 3-6: reviews INSERT\n")
-        f.write("USE arata_busan;\n\n")
+        f.write("-- DB 이름은 실행할 때 지정 (USE 문 없음)\nSET NAMES utf8mb4;\n\n")
     
     # 1. 관광지 데이터 수집 및 처리
     for area_key, area_data in spots_data['regions'].items():

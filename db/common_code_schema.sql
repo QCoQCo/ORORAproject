@@ -1,11 +1,13 @@
 -- ============================================
 -- 공통코드 스키마
--- Database: arata_busan
+-- Database: 운영 orora (HeatWave), 로컬 orora (compose.yaml)
 -- 설명: 시스템 전반에서 사용되는 공통코드를 관리하는 테이블
 -- 구조: 그룹 테이블과 코드 테이블로 명확히 분리
 -- ============================================
 
-USE arata_busan;
+-- DB 이름은 파일에 적지 않습니다. 실행할 때 지정하세요. (로컬: compose.yaml이 자동 실행, 수동: mysql ... <DB이름> < 파일)
+-- 접속 프로그램의 기본 문자셋과 관계없이 한글이 깨지지 않게 함 (Docker 컨테이너의 기본값은 latin1)
+SET NAMES utf8mb4;
 
 -- ============================================
 -- 1. 공통코드 그룹 테이블 (common_code_groups)
@@ -114,8 +116,7 @@ INSERT INTO common_codes (group_code, code, code_name, code_name_en, code_name_j
 
 -- 4-6. 로그인 타입 (LOGIN_TYPE)
 
-INSERT INTO common_code_groups (group_code, group_name, group_name_en, group_name_jp, description, sort_order) VALUES
-('LOGIN_TYPE', '로그인 타입', 'Login Type', 'ログインタイプ', '사용자 로그인 방식 (일반/카카오/구글)', 6);
+-- (LOGIN_TYPE 그룹은 3번 그룹 초기 데이터에 이미 포함되어 있음. 중복 INSERT는 키 중복 오류가 나서 삭제)
 INSERT INTO common_codes (group_code, code, code_name, code_name_en, code_name_jp, description, sort_order) VALUES
 ('LOGIN_TYPE', 'NOR', '일반 회원가입', 'Normal Registration', '通常登録', '일반 회원가입을 통한 로그인', 1),
 ('LOGIN_TYPE', 'KAK', '카카오 로그인', 'Kakao Login', 'カカオログイン', '카카오 소셜 로그인', 2),
@@ -219,10 +220,3 @@ INSERT INTO common_codes (group_code, code, code_name, code_name_en, code_name_j
 --   애플리케이션 레벨에서 적절한 group_code를 함께 확인해야 합니다.
 -- 
 -- ============================================
-
-
-TRUNCATE TABLE common_code_groups;
-TRUNCATE TABLE common_codes;
-
-DROP TABLE common_code_groups;
-DROP TABLE common_codes;
