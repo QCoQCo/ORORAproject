@@ -142,8 +142,13 @@ resetPasswordBtn.addEventListener('click', async function () {
     }
 
     // 비밀번호 길이 검증
-    if (newPsw.length < 6 || newPsw.length > 15) {
-        showError('비밀번호는 6자 이상 15자 이하로 입력해주세요.', errorMessage, successMessage);
+    // 회원가입(signup.js)과 같은 규칙
+    if (!/^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{6,15}$/.test(newPsw)) {
+        showError(
+            '비밀번호는 6-15자, 영문, 숫자, 특수문자(@$!%*#?&)를 포함해야 합니다.',
+            errorMessage,
+            successMessage,
+        );
         return;
     }
 

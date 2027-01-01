@@ -62,6 +62,23 @@
             AND created_at &gt; DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
     </select>
 
+    <!-- 로그인 시도 제한용: LOGIN_ATTEMPT 기록은 email 컬럼에 시도한 아이디를 저장 -->
+    <select id="countByIpAndEmail" resultType="int">
+        SELECT COUNT(*)
+        FROM auth_request_logs
+        WHERE purpose = #{purpose}
+            AND ip_address = #{ipAddress}
+            AND email = #{email}
+            AND created_at &gt; DATE_SUB(NOW(), INTERVAL #{seconds} SECOND)
+    </select>
+
+    <delete id="deleteRequestLogs">
+        DELETE FROM auth_request_logs
+        WHERE purpose = #{purpose}
+            AND email = #{email}
+            <if test="ipAddress != null">AND ip_address = #{ipAddress}</if>
+    </delete>
+
     <delete id="deleteOldCodes">
         DELETE FROM password_reset_codes
         WHERE created_at &lt; DATE_SUB(NOW(), INTERVAL 1 DAY)

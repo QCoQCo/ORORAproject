@@ -24,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.busan.orora.user.dto.UserDto;
+import com.busan.orora.user.service.LoginAttemptService;
 import com.busan.orora.user.service.UserService;
 
 /**
@@ -44,6 +45,9 @@ class SessionCookieHttpsTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private LoginAttemptService loginAttemptService;
 
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
@@ -95,6 +99,7 @@ class SessionCookieHttpsTest {
         user.setId(1L);
         user.setLoginId("tester");
         user.setRoleCode("MEMBER");
+        when(loginAttemptService.allowAttempt(any(), any())).thenReturn(true);
         when(userService.login(any(), any())).thenReturn(user);
 
         HttpResponse<Void> response = client.send(HttpRequest.newBuilder(uri("/api/auth/login"))

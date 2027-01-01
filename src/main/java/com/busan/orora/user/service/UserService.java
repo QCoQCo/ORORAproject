@@ -47,6 +47,14 @@ public class UserService {
     }
 
     public void insertUser(UserDto userDto, String rawPassword, MultipartFile profileImage) throws IOException {
+        // 입력값 검사 (화면을 거치지 않고 API를 직접 호출한 경우 포함)
+        UserInputValidator.validateLoginId(userDto.getLoginId());
+        UserInputValidator.validatePassword(rawPassword);
+        UserInputValidator.validateUsername(userDto.getUsername());
+        UserInputValidator.validateEmail(userDto.getEmail());
+        UserInputValidator.validatePhoneNumber(userDto.getPhoneNumber());
+        UserInputValidator.validateAddress(userDto.getAddress());
+
         // 비밀번호 암호화
         userDto.setPasswordHash(passwordEncoder.encode(rawPassword));
 

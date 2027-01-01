@@ -35,6 +35,12 @@
 }
 ```
 
+- **시도 제한** (최근 10분, 넘으면 비밀번호가 맞아도 거부. 아이디 존재 여부와 관계없이 같은 응답):
+    - 같은 IP에서 같은 아이디: 10회
+    - 한 아이디 (모든 IP 합계): 50회
+    - 한 IP (모든 아이디 합계): 50회
+    - 로그인에 성공하면 해당 IP·아이디의 기록이 지워지고, 비밀번호를 재설정하면 해당 아이디의 기록이 모두 지워짐
+
 - **응답 형식**:
 
 ```json
@@ -61,12 +67,12 @@
 - **설명**: 신규 사용자 회원가입
 - **요청 형식**: `multipart/form-data`
 - **요청 파라미터**:
-    - `loginId` (required): 로그인 ID
-    - `password` (required): 비밀번호
-    - `username` (required): 사용자명
+    - `loginId` (required): 로그인 ID (4-20자)
+    - `password` (required): 비밀번호 (6-15자, 영문·숫자·특수문자(`@$!%*#?&`) 모두 포함)
+    - `username` (required): 사용자명 (50자 이하)
     - `email` (required): 이메일
-    - `phoneNumber` (optional): 전화번호
-    - `address` (optional): 주소
+    - `phoneNumber` (optional): 휴대폰 번호 (`01`로 시작하는 숫자 10-11자)
+    - `address` (optional): 주소 (80자 이하)
     - `birthDate` (optional): 생년월일 (YYYY-MM-DD)
     - `genderCode` (optional): 성별 코드
     - `profileImage` (optional): 프로필 이미지 파일
@@ -195,6 +201,8 @@
     "newPassword": "string"
 }
 ```
+
+- **비밀번호 규칙**: 회원가입과 동일 (6-15자, 영문·숫자·특수문자(`@$!%*#?&`) 모두 포함)
 
 - **응답 형식**:
 

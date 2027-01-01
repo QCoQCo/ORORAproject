@@ -16,6 +16,11 @@ public interface AccountRecoveryMapper {
     int countByIp(@Param("purpose") String purpose, @Param("ipAddress") String ipAddress,
             @Param("seconds") int seconds);
     int countByEmail(@Param("purpose") String purpose, @Param("email") String email, @Param("seconds") int seconds);
+    int countByIpAndEmail(@Param("purpose") String purpose, @Param("ipAddress") String ipAddress,
+            @Param("email") String email, @Param("seconds") int seconds);
+    /** ipAddress가 null이면 모든 IP의 기록을 삭제 */
+    void deleteRequestLogs(@Param("purpose") String purpose, @Param("ipAddress") String ipAddress,
+            @Param("email") String email);
     void deleteOldCodes();
     void deleteOldRequestLogs();
 }

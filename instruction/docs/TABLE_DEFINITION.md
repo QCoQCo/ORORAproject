@@ -640,16 +640,16 @@
 
 ### 개요
 
-비밀번호 재설정·아이디 찾기의 요청 횟수 제한에 쓰는 기록입니다. IP와 이메일이 포함되므로 하루가 지난 행은 자동 삭제됩니다. (`db/account_recovery_migration.sql`)
+비밀번호 재설정·아이디 찾기·로그인의 횟수 제한에 쓰는 기록입니다. IP와 이메일(로그인은 아이디)이 포함되므로 하루가 지난 행은 자동 삭제됩니다. (`db/account_recovery_migration.sql`)
 
 ### 컬럼 정의(핵심)
 
 | 컬럼명     | 데이터 타입  | 제약조건                    | 기본값            | 설명                                                                  |
 | ---------- | ------------ | --------------------------- | ----------------- | --------------------------------------------------------------------- |
 | id         | BIGINT       | PRIMARY KEY, AUTO_INCREMENT | -                 | 기록 ID                                                               |
-| purpose    | VARCHAR(20)  | NOT NULL                    | -                 | RESET_REQUEST, RESET_VERIFY, FIND_ID_REQUEST, RESET_MAIL, FIND_ID_MAIL |
-| ip_address | VARCHAR(45)  | NOT NULL                    | -                 | 요청 IP                                                               |
-| email      | VARCHAR(255) | -                           | NULL              | 메일을 보낸 주소 (\*\_MAIL 기록에만 저장)                              |
+| purpose    | VARCHAR(20)  | NOT NULL                    | -                 | RESET_REQUEST, RESET_VERIFY, FIND_ID_REQUEST, RESET_MAIL, FIND_ID_MAIL, LOGIN_ATTEMPT |
+| ip_address | VARCHAR(45)  | NOT NULL                    | -                 | 요청 IP (Cloudflare를 거친 요청은 `CF-Connecting-IP` 값)               |
+| email      | VARCHAR(255) | -                           | NULL              | \*\_MAIL: 메일을 보낸 주소, LOGIN_ATTEMPT: 시도한 아이디 (그 외 NULL)  |
 | created_at | DATETIME     | NOT NULL                    | CURRENT_TIMESTAMP | 기록 시각                                                             |
 
 ### 인덱스

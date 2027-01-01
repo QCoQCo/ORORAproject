@@ -1,5 +1,6 @@
 package com.busan.orora.user.controller;
 
+import com.busan.orora.common.util.ClientIpUtil;
 import com.busan.orora.common.util.ErrorMessages;
 import org.springframework.stereotype.Controller;
 import org.springframework.http.HttpHeaders;
@@ -11,6 +12,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskRejectedException;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.user.service.AccountRecoveryService;
+import com.busan.orora.user.service.LoginAttemptService;
+import com.busan.orora.user.service.UserInputValidator;
 import com.busan.orora.user.service.UserService;
 import com.busan.orora.user.dto.UserDto;
 import com.busan.orora.user.form.UserLoginForm;
@@ -44,6 +47,11 @@ public class UserController {
     @Value("${server.servlet.session.cookie.secure:false}")
     private boolean secureSessionCookie;
 
+    private static final String LOGIN_FAILED_MESSAGE = "아이디 또는 비밀번호가 일치하지 않습니다.";
+
+    /** users.login_id 컬럼 길이. 더 긴 아이디는 존재할 수 없음 */
+    private static final int MAX_LOGIN_ID_LENGTH = 50;
+
     private static final String TOO_MANY_REQUESTS_MESSAGE = "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.";
 
     @Autowired
@@ -51,6 +59,9 @@ public class UserController {
 
     @Autowired
     private AccountRecoveryService accountRecoveryService;
+
+    @Autowired
+    private LoginAttemptService loginAttemptService;
 
     @Autowired
     private com.busan.orora.commoncode.service.CommonCodeService commonCodeService;
@@ -128,9 +139,28 @@ public class UserController {
         Map<String, Object> responseMap = new HashMap<>();
 
         try {
-            UserDto user = userService.login(loginForm.getLoginId(), loginForm.getPassword());
+            String loginId = loginForm.getLoginId();
+            String password = loginForm.getPassword();
+            if (loginId == null || loginId.isBlank() || loginId.length() > MAX_LOGIN_ID_LENGTH
+                    || password == null || password.isEmpty()) {
+                responseMap.put("success", false);
+                responseMap.put("message", LOGIN_FAILED_MESSAGE);
+                return responseMap;
+            }
+
+            // 비밀번호를 확인하기 전에 시도 횟수부터 확인 (아이디 존재 여부와 관계없이 같은 응답)
+            String ipAddress = ClientIpUtil.getClientIp(request);
+            if (!loginAttemptService.allowAttempt(loginId, ipAddress)) {
+                responseMap.put("success", false);
+                responseMap.put("message", "로그인 시도가 너무 많습니다. 10분 후 다시 시도해주세요.");
+                return responseMap;
+            }
+
+            UserDto user = userService.login(loginId, password);
 
             if (user != null) {
+                loginAttemptService.clearAttempts(loginId, ipAddress);
+
                 // 세션 고정 공격 방지: 로그인 전 세션 ID를 새 ID로 교체 (세션 속성은 유지됨)
                 HttpSession session = request.getSession();
                 request.changeSessionId();
@@ -194,7 +224,7 @@ public class UserController {
                 responseMap.put("message", "로그인 성공");
             } else {
                 responseMap.put("success", false);
-                responseMap.put("message", "아이디 또는 비밀번호가 일치하지 않습니다.");
+                responseMap.put("message", LOGIN_FAILED_MESSAGE);
             }
         } catch (Exception e) {
             responseMap.put("success", false);
@@ -256,9 +286,10 @@ public class UserController {
                     java.time.LocalDate date = java.time.LocalDate.parse(birthDate,
                             java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
                     userDto.setBirthDate(date.atStartOfDay());
-                } catch (Exception e) {
-                    // 날짜 파싱 실패 시 null로 설정
-                    userDto.setBirthDate(null);
+                } catch (java.time.format.DateTimeParseException e) {
+                    response.put("success", false);
+                    response.put("message", "생년월일 형식이 올바르지 않습니다.");
+                    return response;
                 }
             }
 
@@ -653,7 +684,7 @@ public class UserController {
                 return response;
             }
 
-            String ipAddress = httpRequest.getRemoteAddr();
+            String ipAddress = ClientIpUtil.getClientIp(httpRequest);
             if (!accountRecoveryService.allowFindIdRequest(ipAddress)) {
                 response.put("success", false);
                 response.put("message", TOO_MANY_REQUESTS_MESSAGE);
@@ -701,7 +732,7 @@ public class UserController {
                 return response;
             }
 
-            String ipAddress = httpRequest.getRemoteAddr();
+            String ipAddress = ClientIpUtil.getClientIp(httpRequest);
             if (!accountRecoveryService.allowResetRequest(ipAddress)) {
                 response.put("success", false);
                 response.put("message", TOO_MANY_REQUESTS_MESSAGE);
@@ -755,13 +786,10 @@ public class UserController {
                 return response;
             }
 
-            if (newPassword.length() < 6 || newPassword.length() > 15) {
-                response.put("success", false);
-                response.put("message", "비밀번호는 6자 이상 15자 이하로 입력해주세요.");
-                return response;
-            }
+            // 회원가입과 같은 비밀번호 규칙
+            UserInputValidator.validatePassword(newPassword);
 
-            if (!accountRecoveryService.allowCodeVerification(httpRequest.getRemoteAddr())) {
+            if (!accountRecoveryService.allowCodeVerification(ClientIpUtil.getClientIp(httpRequest))) {
                 response.put("success", false);
                 response.put("message", TOO_MANY_REQUESTS_MESSAGE);
                 return response;

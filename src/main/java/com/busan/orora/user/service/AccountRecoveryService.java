@@ -141,6 +141,9 @@ public class AccountRecoveryService {
         }
 
         userMapper.updatePassword(user.getLoginId(), passwordEncoder.encode(newPassword));
+        // 여러 번 틀려 로그인이 제한된 사용자도 재설정 후 바로 로그인할 수 있게 함
+        accountRecoveryMapper.deleteRequestLogs(LoginAttemptService.LOGIN_ATTEMPT, null,
+                LoginAttemptService.normalize(user.getLoginId()));
         return true;
     }
 

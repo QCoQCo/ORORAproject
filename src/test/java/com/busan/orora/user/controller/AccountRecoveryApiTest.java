@@ -95,7 +95,7 @@ class AccountRecoveryApiTest {
 
     @Test
     void 인증_코드_없이는_비밀번호를_바꿀_수_없다() throws Exception {
-        postJson("/api/auth/reset-password", "{\"loginId\":\"admin\",\"newPassword\":\"newpassword1\"}")
+        postJson("/api/auth/reset-password", "{\"loginId\":\"admin\",\"newPassword\":\"newpass1!\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("인증 코드 6자리를 입력해주세요."));
@@ -106,9 +106,9 @@ class AccountRecoveryApiTest {
     @Test
     void 틀린_코드면_실패_응답을_준다() throws Exception {
         when(accountRecoveryService.allowCodeVerification(IP)).thenReturn(true);
-        when(accountRecoveryService.resetPassword("tester", "000000", "newpassword1")).thenReturn(false);
+        when(accountRecoveryService.resetPassword("tester", "000000", "newpass1!")).thenReturn(false);
 
-        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"000000\",\"newPassword\":\"newpassword1\"}")
+        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"000000\",\"newPassword\":\"newpass1!\"}")
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("인증 코드가 올바르지 않거나 만료되었습니다."));
     }
@@ -116,9 +116,9 @@ class AccountRecoveryApiTest {
     @Test
     void 맞는_코드면_성공_응답을_준다() throws Exception {
         when(accountRecoveryService.allowCodeVerification(IP)).thenReturn(true);
-        when(accountRecoveryService.resetPassword("tester", "123456", "newpassword1")).thenReturn(true);
+        when(accountRecoveryService.resetPassword("tester", "123456", "newpass1!")).thenReturn(true);
 
-        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"newpassword1\"}")
+        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"newpass1!\"}")
                 .andExpect(jsonPath("$.success").value(true));
     }
 
@@ -126,17 +126,17 @@ class AccountRecoveryApiTest {
     void 코드_확인도_IP_제한에_걸리면_검증하지_않는다() throws Exception {
         when(accountRecoveryService.allowCodeVerification(IP)).thenReturn(false);
 
-        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"newpassword1\"}")
+        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"newpass1!\"}")
                 .andExpect(jsonPath("$.success").value(false));
 
         verify(accountRecoveryService, never()).resetPassword(any(), any(), any());
     }
 
     @Test
-    void 비밀번호_길이_규칙을_어기면_검증하지_않는다() throws Exception {
-        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"12345\"}")
+    void 비밀번호_규칙을_어기면_검증하지_않는다() throws Exception {
+        postJson("/api/auth/reset-password", "{\"loginId\":\"tester\",\"code\":\"123456\",\"newPassword\":\"abcdefg1\"}")
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.message").value("비밀번호는 6자 이상 15자 이하로 입력해주세요."));
+                .andExpect(jsonPath("$.message").value("비밀번호는 6-15자, 영문, 숫자, 특수문자(@$!%*#?&)를 포함해야 합니다."));
 
         verifyNoInteractions(accountRecoveryService);
     }
