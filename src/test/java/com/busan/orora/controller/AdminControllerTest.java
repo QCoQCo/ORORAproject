@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.spot.dto.SpotDto;
 import com.busan.orora.spot.service.SpotRequestService;
 import com.busan.orora.spot.service.SpotService;
@@ -36,7 +37,7 @@ class AdminControllerTest {
 
     @Test
     void 이미_처리된_신청이면_안내_문구를_반환한다() {
-        doThrow(new IllegalStateException("이미 처리된 신청입니다.")).when(spotRequestService).approveRequest(1L, 5L);
+        doThrow(new UserFacingException("이미 처리된 신청입니다.")).when(spotRequestService).approveRequest(1L, 5L);
 
         Map<String, Object> response = adminController.approveSpotRequest(1L, Map.of("touristSpotId", 5));
 

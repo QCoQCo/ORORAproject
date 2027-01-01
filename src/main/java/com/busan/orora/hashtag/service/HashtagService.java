@@ -1,5 +1,6 @@
 package com.busan.orora.hashtag.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.hashtag.dto.HashtagDto;
 import com.busan.orora.hashtag.mapper.HashtagMapper;
 
@@ -58,7 +59,7 @@ public class HashtagService {
                 continue;
             }
             if (name.length() > MAX_NAME_LENGTH) {
-                throw new IllegalArgumentException("해시태그는 " + MAX_NAME_LENGTH + "자 이하로 입력해주세요.");
+                throw new UserFacingException("해시태그는 " + MAX_NAME_LENGTH + "자 이하로 입력해주세요.");
             }
             HashtagDto hashtag = hashtagMapper.findHashtagByName(name);
             if (hashtag == null) {

@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.review.dto.ReviewDto;
 import com.busan.orora.review.mapper.ReviewMapper;
@@ -89,9 +90,9 @@ class ReviewServiceTest {
         MultipartFile bad = new MockMultipartFile("images", "bad.html", "text/html", new byte[] { 1 });
         when(fileService.uploadFile(eq(LOCATION), eq("ok.jpg"), any())).thenReturn("saved.jpg");
         when(fileService.uploadFile(eq(LOCATION), eq("bad.html"), any()))
-                .thenThrow(new IllegalArgumentException("이미지 파일만 업로드할 수 있습니다."));
+                .thenThrow(new UserFacingException("이미지 파일만 업로드할 수 있습니다."));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UserFacingException.class,
                 () -> reviewService.saveReviewImages(1L, new MultipartFile[] { ok, bad }));
         complete(TransactionSynchronization.STATUS_ROLLED_BACK);
 
@@ -107,6 +108,17 @@ class ReviewServiceTest {
         complete(TransactionSynchronization.STATUS_COMMITTED);
 
         verify(fileService, never()).deleteFile(anyString());
+    }
+
+    @Test
+    void 원본_파일명이_길면_100자까지만_저장한다() throws Exception {
+        String longName = "가".repeat(120) + ".jpg";
+        when(fileService.uploadFile(eq(LOCATION), eq(longName), any())).thenReturn("saved.jpg");
+
+        reviewService.saveReviewImages(1L,
+                new MultipartFile[] { new MockMultipartFile("images", longName, "image/jpeg", new byte[] { 1 }) });
+
+        verify(reviewMapper).insertReviewImage(1L, "/images/upload/reviews/saved.jpg", 1, "가".repeat(100));
     }
 
     private ReviewDto review(Long userId) {

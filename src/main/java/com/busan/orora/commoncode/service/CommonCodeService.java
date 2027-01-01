@@ -1,5 +1,6 @@
 package com.busan.orora.commoncode.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.mapper.CommonCodeMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +60,7 @@ public class CommonCodeService {
         boolean alwaysActive = ALWAYS_ACTIVE_GROUPS.contains(codeDto.getGroupCode())
                 || ("USER_ROLE".equals(codeDto.getGroupCode()) && "ADMIN".equals(codeDto.getCode()));
         if (alwaysActive && Boolean.FALSE.equals(codeDto.getIsActive())) {
-            throw new IllegalStateException("시스템에서 사용하는 코드라 비활성화할 수 없습니다.");
+            throw new UserFacingException("시스템에서 사용하는 코드라 비활성화할 수 없습니다.");
         }
         codeDto.setUpdatedAt(LocalDateTime.now());
         codeMapper.updateCode(codeDto);
@@ -69,7 +70,7 @@ public class CommonCodeService {
     public void deleteCode(Long id) {
         CommonCodeDto codeDto = codeMapper.findCodeById(id);
         if (codeDto != null && SYSTEM_GROUPS.contains(codeDto.getGroupCode())) {
-            throw new IllegalStateException("시스템에서 사용하는 코드라 삭제할 수 없습니다.");
+            throw new UserFacingException("시스템에서 사용하는 코드라 삭제할 수 없습니다.");
         }
         codeMapper.deleteCode(id);
     }

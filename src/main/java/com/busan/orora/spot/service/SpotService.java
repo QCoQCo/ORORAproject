@@ -1,5 +1,6 @@
 package com.busan.orora.spot.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.service.CommonCodeService;
 import com.busan.orora.hashtag.dto.HashtagDto;
@@ -88,7 +89,7 @@ public class SpotService {
 
     private void validateAddress(SpotDto spotDto) {
         if (spotDto.getAddress() != null && spotDto.getAddress().length() > MAX_ADDRESS_LENGTH) {
-            throw new IllegalArgumentException("주소는 " + MAX_ADDRESS_LENGTH + "자 이하로 입력해주세요.");
+            throw new UserFacingException("주소는 " + MAX_ADDRESS_LENGTH + "자 이하로 입력해주세요.");
         }
     }
 

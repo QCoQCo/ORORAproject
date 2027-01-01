@@ -1,5 +1,6 @@
 package com.busan.orora.config;
 
+import com.busan.orora.common.exception.AccountRestrictedException;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.user.dto.UserDto;
 import com.busan.orora.user.service.UserService;
@@ -45,7 +46,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         UserDto user;
         try {
             user = userService.createOrUpdateSocialUser(email, username, loginTypeCode, providerUserId);
-        } catch (IllegalStateException e) {
+        } catch (AccountRestrictedException e) {
             // 정지·비활성화된 계정: 로그인 실패로 처리 (SecurityConfig의 실패 핸들러가 안내 페이지로 이동)
             throw new OAuth2AuthenticationException(new OAuth2Error(ACCOUNT_RESTRICTED, e.getMessage(), null),
                     e.getMessage(), e);

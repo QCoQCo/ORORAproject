@@ -1,5 +1,6 @@
 package com.busan.orora.review.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.review.dto.RatingStat;
 import com.busan.orora.review.dto.ReviewDto;
@@ -27,6 +28,9 @@ public class ReviewService {
 
     /** 업로드된 리뷰 이미지의 URL 접두사 (이 경로의 파일만 삭제 대상) */
     private static final String REVIEW_IMAGE_URL_PREFIX = "/images/upload/reviews/";
+
+    /** review_images.alt_text 컬럼 길이 */
+    private static final int MAX_ALT_TEXT_LENGTH = 100;
 
     @Autowired
     private ReviewMapper reviewMapper;
@@ -92,10 +96,10 @@ public class ReviewService {
         // 댓글 작성자 확인
         Long commentUserId = reviewMapper.findCommentUserId(commentId);
         if (commentUserId == null) {
-            throw new IllegalArgumentException("댓글을 찾을 수 없습니다.");
+            throw new UserFacingException("댓글을 찾을 수 없습니다.");
         }
         if (!commentUserId.equals(userId)) {
-            throw new IllegalStateException("본인의 댓글만 수정할 수 있습니다.");
+            throw new UserFacingException("본인의 댓글만 수정할 수 있습니다.");
         }
         reviewMapper.updateComment(commentId, userId, content);
     }
@@ -105,10 +109,10 @@ public class ReviewService {
         // 댓글 작성자 확인
         Long commentUserId = reviewMapper.findCommentUserId(commentId);
         if (commentUserId == null) {
-            throw new IllegalArgumentException("댓글을 찾을 수 없습니다.");
+            throw new UserFacingException("댓글을 찾을 수 없습니다.");
         }
         if (!commentUserId.equals(userId)) {
-            throw new IllegalStateException("본인의 댓글만 삭제할 수 있습니다.");
+            throw new UserFacingException("본인의 댓글만 삭제할 수 있습니다.");
         }
         reviewMapper.deleteComment(commentId, userId);
     }
@@ -120,7 +124,7 @@ public class ReviewService {
     public void deleteCommentByAdmin(Long commentId) throws Exception {
         Long commentUserId = reviewMapper.findCommentUserId(commentId);
         if (commentUserId == null) {
-            throw new IllegalArgumentException("댓글을 찾을 수 없습니다.");
+            throw new UserFacingException("댓글을 찾을 수 없습니다.");
         }
         // 관리자는 작성자 확인 없이 삭제 가능
         reviewMapper.deleteComment(commentId, commentUserId);
@@ -130,7 +134,7 @@ public class ReviewService {
         // 중복 신고 확인
         Long existingReportId = reviewMapper.findCommentReportByUserAndComment(userId, commentId);
         if (existingReportId != null) {
-            throw new IllegalStateException("이미 신고한 댓글입니다.");
+            throw new UserFacingException("이미 신고한 댓글입니다.");
         }
         reviewMapper.insertCommentReport(commentId, userId, reason);
     }
@@ -139,7 +143,7 @@ public class ReviewService {
         // 중복 신고 확인
         Long existingReportId = reviewMapper.findReviewReportByUserAndReview(userId, reviewId);
         if (existingReportId != null) {
-            throw new IllegalStateException("이미 신고한 리뷰입니다.");
+            throw new UserFacingException("이미 신고한 리뷰입니다.");
         }
         reviewMapper.insertReviewReport(reviewId, userId, reason);
     }
@@ -168,12 +172,12 @@ public class ReviewService {
         // 리뷰 조회
         ReviewDto review = reviewMapper.findReviewById(reviewId);
         if (review == null) {
-            throw new IllegalArgumentException("리뷰를 찾을 수 없습니다.");
+            throw new UserFacingException("리뷰를 찾을 수 없습니다.");
         }
 
         // 작성자 확인
         if (!review.getUserId().equals(userId)) {
-            throw new IllegalStateException("본인이 작성한 리뷰만 수정할 수 있습니다.");
+            throw new UserFacingException("본인이 작성한 리뷰만 수정할 수 있습니다.");
         }
 
         // 수정할 데이터 설정
@@ -202,12 +206,12 @@ public class ReviewService {
         // 리뷰 조회
         ReviewDto review = reviewMapper.findReviewById(reviewId);
         if (review == null) {
-            throw new IllegalArgumentException("리뷰를 찾을 수 없습니다.");
+            throw new UserFacingException("리뷰를 찾을 수 없습니다.");
         }
 
         // 작성자 확인
         if (!review.getUserId().equals(userId)) {
-            throw new IllegalStateException("본인이 작성한 리뷰만 수정할 수 있습니다.");
+            throw new UserFacingException("본인이 작성한 리뷰만 수정할 수 있습니다.");
         }
 
         // 1. 리뷰 기본 정보 수정
@@ -265,7 +269,7 @@ public class ReviewService {
                 savedImageUrls.add(imgUrl);
 
                 // DB에 저장
-                reviewMapper.insertReviewImage(reviewId, imgUrl, imageOrder, oriImgName);
+                reviewMapper.insertReviewImage(reviewId, imgUrl, imageOrder, toAltText(oriImgName));
                 imageOrder++;
             }
         }
@@ -283,12 +287,12 @@ public class ReviewService {
         // 리뷰 조회
         ReviewDto review = reviewMapper.findReviewById(reviewId);
         if (review == null) {
-            throw new IllegalArgumentException("리뷰를 찾을 수 없습니다.");
+            throw new UserFacingException("리뷰를 찾을 수 없습니다.");
         }
 
         // 작성자 확인
         if (!review.getUserId().equals(userId)) {
-            throw new IllegalStateException("본인이 작성한 리뷰만 삭제할 수 있습니다.");
+            throw new UserFacingException("본인이 작성한 리뷰만 삭제할 수 있습니다.");
         }
 
         // 리뷰 삭제 (관련 좋아요, 댓글, 이미지 행은 DB CASCADE로 삭제되고, 이미지 파일은 커밋 후 삭제)
@@ -302,10 +306,18 @@ public class ReviewService {
     public void deleteReviewByAdmin(Long reviewId) throws Exception {
         ReviewDto review = reviewMapper.findReviewById(reviewId);
         if (review == null) {
-            throw new IllegalArgumentException("리뷰를 찾을 수 없습니다.");
+            throw new UserFacingException("리뷰를 찾을 수 없습니다.");
         }
         // 관리자는 작성자 확인 없이 삭제 가능
         deleteReviewWithImageFiles(reviewId);
+    }
+
+    /** 원본 파일명을 alt_text 컬럼 길이(100자)에 맞춰 자릅니다. */
+    private String toAltText(String oriImgName) {
+        if (oriImgName == null || oriImgName.length() <= MAX_ALT_TEXT_LENGTH) {
+            return oriImgName;
+        }
+        return oriImgName.substring(0, MAX_ALT_TEXT_LENGTH);
     }
 
     /**
@@ -461,7 +473,7 @@ public class ReviewService {
             savedImageUrls.add(imgUrl);
 
             // DB에 저장
-            reviewMapper.insertReviewImage(reviewId, imgUrl, imageOrder, oriImgName);
+            reviewMapper.insertReviewImage(reviewId, imgUrl, imageOrder, toAltText(oriImgName));
             imageOrder++;
         }
     }

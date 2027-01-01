@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.mapper.CommonCodeMapper;
 
@@ -29,8 +30,8 @@ class CommonCodeServiceTest {
 
     @Test
     void 관리자_권한과_상태_코드는_비활성화할_수_없다() {
-        assertThrows(IllegalStateException.class, () -> commonCodeService.updateCode(code("USER_ROLE", "ADMIN", false)));
-        assertThrows(IllegalStateException.class, () -> commonCodeService.updateCode(code("USER_STATUS", "ACTIVE", false)));
+        assertThrows(UserFacingException.class, () -> commonCodeService.updateCode(code("USER_ROLE", "ADMIN", false)));
+        assertThrows(UserFacingException.class, () -> commonCodeService.updateCode(code("USER_STATUS", "ACTIVE", false)));
         verify(codeMapper, never()).updateCode(any());
     }
 
@@ -48,7 +49,7 @@ class CommonCodeServiceTest {
         when(codeMapper.findCodeById(1L)).thenReturn(code("USER_ROLE", "MEMBER", true));
         when(codeMapper.findCodeById(2L)).thenReturn(code("MY_GROUP", "A", true));
 
-        assertThrows(IllegalStateException.class, () -> commonCodeService.deleteCode(1L));
+        assertThrows(UserFacingException.class, () -> commonCodeService.deleteCode(1L));
         commonCodeService.deleteCode(2L);
 
         verify(codeMapper, never()).deleteCode(1L);

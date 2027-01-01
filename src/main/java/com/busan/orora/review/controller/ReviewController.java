@@ -118,6 +118,11 @@ public class ReviewController {
                 if (ratingParam != null) {
                     rating = Integer.parseInt(ratingParam);
                 }
+            } else if (contentType == null || !contentType.toLowerCase().startsWith("application/json")) {
+                // 외부 사이트의 폼(text/plain 등)으로 보낸 요청은 JSON으로 해석하지 않음
+                response.put("success", false);
+                response.put("message", "요청 데이터 형식이 올바르지 않습니다.");
+                return response;
             } else {
                 // JSON으로 받은 경우
                 try {

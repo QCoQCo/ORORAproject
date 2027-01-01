@@ -1,5 +1,6 @@
 package com.busan.orora.common.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -95,7 +96,7 @@ public class FileService {
             extension = originalFileName.substring(originalFileName.lastIndexOf(".") + 1).toLowerCase(Locale.ROOT);
         }
         if (!ALLOWED_IMAGE_EXTENSIONS.contains(extension) || !matchesImageSignature(extension, fileData)) {
-            throw new IllegalArgumentException("이미지 파일(jpg, jpeg, png, gif, webp)만 업로드할 수 있습니다.");
+            throw new UserFacingException("이미지 파일(jpg, jpeg, png, gif, webp)만 업로드할 수 있습니다.");
         }
         return extension;
     }

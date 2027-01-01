@@ -1,5 +1,6 @@
 package com.busan.orora.common.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,7 +83,7 @@ class FileServiceTest {
     }
 
     private void assertRejected(String originalFileName, byte[] data) {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UserFacingException.class,
                 () -> fileService.uploadFile(uploadDir.toString(), originalFileName, data));
         assertEquals(0, uploadDir.toFile().list().length, "거부된 파일은 저장되면 안 됩니다.");
     }

@@ -1,5 +1,6 @@
 package com.busan.orora.user.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import java.util.regex.Pattern;
 
 /**
@@ -50,7 +51,7 @@ public final class UserInputValidator {
 
     private static void require(boolean valid, String message) {
         if (!valid) {
-            throw new IllegalArgumentException(message);
+            throw new UserFacingException(message);
         }
     }
 }

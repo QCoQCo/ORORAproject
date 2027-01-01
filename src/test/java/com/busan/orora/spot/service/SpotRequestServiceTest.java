@@ -20,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.spot.dto.SpotRequestDto;
 import com.busan.orora.spot.mapper.SpotRequestMapper;
 
@@ -44,8 +45,8 @@ class SpotRequestServiceTest {
     void 이미_처리된_신청은_승인하거나_거부할_수_없다() {
         when(spotRequestMapper.findRequestById(1L)).thenReturn(request("photo", "approved", IMAGE_A));
 
-        assertThrows(IllegalStateException.class, () -> spotRequestService.approveRequest(1L, null));
-        assertThrows(IllegalStateException.class, () -> spotRequestService.rejectRequest(1L, "중복"));
+        assertThrows(UserFacingException.class, () -> spotRequestService.approveRequest(1L, null));
+        assertThrows(UserFacingException.class, () -> spotRequestService.rejectRequest(1L, "중복"));
 
         verifyNoInteractions(spotImageService);
         verify(spotRequestMapper, never()).updateRequestStatus(any(), any(), any());
@@ -100,7 +101,7 @@ class SpotRequestServiceTest {
     void 대기_중인_신청이_10건이면_파일을_저장하지_않고_거절한다() {
         when(spotRequestMapper.countPendingByUserId(10L)).thenReturn(10);
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(UserFacingException.class,
                 () -> spotRequestService.addRequest(request("photo", null, null), List.of(image("a.jpg"))));
 
         verifyNoInteractions(spotImageService);

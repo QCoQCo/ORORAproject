@@ -1,5 +1,6 @@
 package com.busan.orora.spot.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.spot.dto.SpotImageDto;
 import com.busan.orora.spot.mapper.SpotImageMapper;
@@ -189,7 +190,7 @@ public class SpotImageService {
     public void deleteSpotImage(Long imageId) {
         SpotImageDto image = spotImageMapper.findImageById(imageId);
         if (image == null) {
-            throw new IllegalArgumentException("이미지를 찾을 수 없습니다.");
+            throw new UserFacingException("이미지를 찾을 수 없습니다.");
         }
         spotImageMapper.deleteImage(imageId);
 
@@ -211,7 +212,7 @@ public class SpotImageService {
         // 1. 해당 이미지의 관광지 ID 조회
         SpotImageDto image = spotImageMapper.findImageById(imageId);
         if (image == null) {
-            throw new IllegalArgumentException("이미지를 찾을 수 없습니다.");
+            throw new UserFacingException("이미지를 찾을 수 없습니다.");
         }
 
         // 2. 해당 관광지의 모든 이미지 대표 여부를 N으로 변경

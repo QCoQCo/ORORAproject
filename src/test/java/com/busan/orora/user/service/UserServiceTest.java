@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.service.CommonCodeService;
@@ -55,7 +56,7 @@ class UserServiceTest {
         when(userMapper.findById(1L)).thenReturn(user("me@test.com"));
         when(userMapper.countByEmail("other@test.com")).thenReturn(1);
 
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        UserFacingException e = assertThrows(UserFacingException.class,
                 () -> userService.updateUserProfile(1L, profile("홍길동", "other@test.com"), null));
 
         assertEquals("이미 사용 중인 이메일입니다.", e.getMessage());
@@ -76,7 +77,7 @@ class UserServiceTest {
     void 이름이_비어_있으면_수정할_수_없다() {
         when(userMapper.findById(1L)).thenReturn(user("me@test.com"));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UserFacingException.class,
                 () -> userService.updateUserProfile(1L, profile(" ", "me@test.com"), null));
         verify(userMapper, never()).updateUser(any());
     }
@@ -85,7 +86,7 @@ class UserServiceTest {
     void 정지된_계정은_소셜_로그인할_수_없다() {
         when(userMapper.findStatusByEmail("me@test.com")).thenReturn("SUSPENDED");
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(UserFacingException.class,
                 () -> userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123"));
         verify(userMapper, never()).insertUser(any());
     }
@@ -97,16 +98,16 @@ class UserServiceTest {
         when(userMapper.findByEmail("me@test.com")).thenReturn(vip);
         when(commonCodeService.getCodeByGroupAndCode("USER_ROLE", "VIP")).thenReturn(code(false));
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(UserFacingException.class,
                 () -> userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123"));
         verify(userMapper, never()).updateLastLogin(any(), any());
     }
 
     @Test
     void 이미지가_아닌_파일로_교체하면_기존_프로필_이미지가_남는다() throws Exception {
-        when(fileService.uploadFile(any(), any(), any())).thenThrow(new IllegalArgumentException("이미지만 가능"));
+        when(fileService.uploadFile(any(), any(), any())).thenThrow(new UserFacingException("이미지만 가능"));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(UserFacingException.class,
                 () -> userService.saveProfileImage(1L, new MockMultipartFile("profileImage", "a.jpg", null, HTML)));
 
         verifyNoInteractions(userProfileImageMapper);
@@ -132,9 +133,9 @@ class UserServiceTest {
     void 관리자는_본인의_권한과_상태를_바꾸거나_본인을_삭제할_수_없다() {
         when(userMapper.findById(1L)).thenReturn(admin());
 
-        assertThrows(IllegalStateException.class, () -> userService.updateUserStatus(1L, "SUSPENDED", 1L));
-        assertThrows(IllegalStateException.class, () -> userService.updateUser(1L, access("MEMBER", null), 1L));
-        assertThrows(IllegalStateException.class, () -> userService.deleteUser(1L, 1L));
+        assertThrows(UserFacingException.class, () -> userService.updateUserStatus(1L, "SUSPENDED", 1L));
+        assertThrows(UserFacingException.class, () -> userService.updateUser(1L, access("MEMBER", null), 1L));
+        assertThrows(UserFacingException.class, () -> userService.deleteUser(1L, 1L));
 
         verify(userMapper, never()).updateUserStatus(any(), any());
         verify(userMapper, never()).updateUser(any());
@@ -156,8 +157,8 @@ class UserServiceTest {
         when(commonCodeService.getCodeByGroupAndCode("USER_ROLE", "NOPE")).thenReturn(null);
         when(commonCodeService.getCodeByGroupAndCode("USER_ROLE", "VIP")).thenReturn(code(false));
 
-        assertThrows(IllegalArgumentException.class, () -> userService.updateUser(1L, access("NOPE", null), 2L));
-        assertThrows(IllegalArgumentException.class, () -> userService.updateUser(1L, access("VIP", null), 2L));
+        assertThrows(UserFacingException.class, () -> userService.updateUser(1L, access("NOPE", null), 2L));
+        assertThrows(UserFacingException.class, () -> userService.updateUser(1L, access("VIP", null), 2L));
         verify(userMapper, never()).updateUser(any());
     }
 

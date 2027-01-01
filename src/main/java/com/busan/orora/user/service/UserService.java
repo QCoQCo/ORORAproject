@@ -1,5 +1,7 @@
 package com.busan.orora.user.service;
 
+import com.busan.orora.common.exception.UserFacingException;
+import com.busan.orora.common.exception.AccountRestrictedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.busan.orora.user.mapper.UserMapper;
 import com.busan.orora.user.mapper.UserProfileImageMapper;
@@ -168,7 +170,7 @@ public class UserService {
     @Transactional(rollbackFor = Exception.class)
     public String saveProfileImage(Long userId, MultipartFile profileImgFile) throws Exception {
         if (profileImgFile == null || profileImgFile.isEmpty()) {
-            throw new IllegalArgumentException("프로필 이미지 파일이 없습니다.");
+            throw new UserFacingException("프로필 이미지 파일이 없습니다.");
         }
 
         // 새 파일을 먼저 저장 (이미지가 아니면 여기서 예외가 발생해 기존 이미지가 그대로 남음)
@@ -237,18 +239,18 @@ public class UserService {
         // 기존 사용자 정보 가져오기
         UserDto existingUser = userMapper.findById(userId);
         if (existingUser == null) {
-            throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
+            throw new UserFacingException("사용자를 찾을 수 없습니다.");
         }
 
         // 필수 항목 및 이메일 중복 검사
         if (userDto.getUsername() == null || userDto.getUsername().trim().isEmpty()) {
-            throw new IllegalArgumentException("이름을 입력해주세요.");
+            throw new UserFacingException("이름을 입력해주세요.");
         }
         if (userDto.getEmail() == null || userDto.getEmail().trim().isEmpty()) {
-            throw new IllegalArgumentException("이메일을 입력해주세요.");
+            throw new UserFacingException("이메일을 입력해주세요.");
         }
         if (!userDto.getEmail().equalsIgnoreCase(existingUser.getEmail()) && isEmailExists(userDto.getEmail())) {
-            throw new IllegalArgumentException("이미 사용 중인 이메일입니다.");
+            throw new UserFacingException("이미 사용 중인 이메일입니다.");
         }
 
         // 업데이트할 정보 설정
@@ -318,7 +320,7 @@ public class UserService {
     @Transactional
     public void deleteUser(Long userId, Long adminId) {
         if (userId.equals(adminId)) {
-            throw new IllegalStateException("본인 계정은 삭제할 수 없습니다.");
+            throw new UserFacingException("본인 계정은 삭제할 수 없습니다.");
         }
         deleteProfileImage(userId);
         userMapper.deleteUser(userId);
@@ -327,7 +329,7 @@ public class UserService {
     private UserDto findUser(Long userId) {
         UserDto user = userMapper.findById(userId);
         if (user == null) {
-            throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
+            throw new UserFacingException("사용자를 찾을 수 없습니다.");
         }
         return user;
     }
@@ -340,7 +342,7 @@ public class UserService {
         boolean roleChanged = !newRoleCode.equals(user.getRoleCode());
         boolean statusChanged = !newStatusCode.equals(user.getStatusCode());
         if ((roleChanged || statusChanged) && user.getId().equals(adminId)) {
-            throw new IllegalStateException("본인의 권한과 상태는 변경할 수 없습니다.");
+            throw new UserFacingException("본인의 권한과 상태는 변경할 수 없습니다.");
         }
         if (roleChanged) {
             validateCode("USER_ROLE", newRoleCode);
@@ -354,7 +356,7 @@ public class UserService {
     private void validateCode(String groupCode, String code) {
         CommonCodeDto codeDto = commonCodeService.getCodeByGroupAndCode(groupCode, code);
         if (codeDto == null || !Boolean.TRUE.equals(codeDto.getIsActive())) {
-            throw new IllegalArgumentException("사용할 수 없는 권한 또는 상태입니다.");
+            throw new UserFacingException("사용할 수 없는 권한 또는 상태입니다.");
         }
     }
 
@@ -381,7 +383,7 @@ public class UserService {
     public UserDto createOrUpdateSocialUser(String email, String username, String loginTypeCode, String providerUserId) {
         // 이메일이 null이거나 비어있으면 에러 발생 가능하므로 처리
         if (email == null || email.trim().isEmpty()) {
-            throw new IllegalArgumentException("소셜 로그인 시 이메일 정보가 필요합니다. (로그인 타입: " + loginTypeCode + ")");
+            throw new UserFacingException("소셜 로그인 시 이메일 정보가 필요합니다. (로그인 타입: " + loginTypeCode + ")");
         }
 
         // 정지·비활성화된 계정은 소셜 로그인으로도 로그인할 수 없음
@@ -392,7 +394,7 @@ public class UserService {
         
         // 일반 로그인과 같은 기준으로, 비활성화된 권한의 계정은 로그인할 수 없음
         if (!isRoleActive(existingUser != null ? existingUser.getRoleCode() : "MEMBER")) {
-            throw new IllegalStateException("이용이 제한된 계정입니다. 관리자에게 문의해주세요.");
+            throw new AccountRestrictedException();
         }
 
         if (existingUser != null) {
@@ -464,7 +466,7 @@ public class UserService {
     private void assertNotRestricted(String email) {
         String statusCode = userMapper.findStatusByEmail(email);
         if (statusCode != null && !"ACTIVE".equals(statusCode)) {
-            throw new IllegalStateException("이용이 제한된 계정입니다. 관리자에게 문의해주세요.");
+            throw new AccountRestrictedException();
         }
     }
 }

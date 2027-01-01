@@ -1,5 +1,6 @@
 package com.busan.orora.spot.service;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.spot.dto.SpotRequestDto;
 import com.busan.orora.spot.mapper.SpotRequestMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +53,7 @@ public class SpotRequestService {
     @Transactional(rollbackFor = Exception.class)
     public SpotRequestDto addRequest(SpotRequestDto requestDto, List<MultipartFile> images) throws Exception {
         if (spotRequestMapper.countPendingByUserId(requestDto.getUserId()) >= MAX_PENDING_PER_USER) {
-            throw new IllegalStateException(
+            throw new UserFacingException(
                     "검토 중인 신청이 " + MAX_PENDING_PER_USER + "건입니다. 처리된 후 다시 신청해주세요.");
         }
 
@@ -92,7 +93,7 @@ public class SpotRequestService {
         if ("photo".equals(request.getRequestType())) {
             // 사진 추가 신청: 사진을 관광지에 추가
             if (request.getTouristSpotId() == null) {
-                throw new IllegalStateException("관광지 ID가 없습니다.");
+                throw new UserFacingException("관광지 ID가 없습니다.");
             }
             registerImages(request.getTouristSpotId(), request);
         } else if ("spot".equals(request.getRequestType()) && touristSpotId != null) {
@@ -126,10 +127,10 @@ public class SpotRequestService {
     private SpotRequestDto getPendingRequest(Long id) {
         SpotRequestDto request = spotRequestMapper.findRequestById(id);
         if (request == null) {
-            throw new IllegalArgumentException("신청을 찾을 수 없습니다.");
+            throw new UserFacingException("신청을 찾을 수 없습니다.");
         }
         if (!"pending".equals(request.getStatus())) {
-            throw new IllegalStateException("이미 처리된 신청입니다.");
+            throw new UserFacingException("이미 처리된 신청입니다.");
         }
         return request;
     }
@@ -139,7 +140,7 @@ public class SpotRequestService {
     public void deleteRequest(Long id) {
         SpotRequestDto request = spotRequestMapper.findRequestById(id);
         if (request == null) {
-            throw new IllegalArgumentException("신청을 찾을 수 없습니다.");
+            throw new UserFacingException("신청을 찾을 수 없습니다.");
         }
         spotRequestMapper.deleteRequest(id);
         spotImageService.deleteUnusedFiles(imageUrlsOf(request));

@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.hashtag.dto.HashtagDto;
 import com.busan.orora.hashtag.mapper.HashtagMapper;
 
@@ -47,7 +48,7 @@ class HashtagServiceTest {
 
     @Test
     void 해시태그가_50자를_넘으면_안내_문구와_함께_실패한다() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        UserFacingException e = assertThrows(UserFacingException.class,
                 () -> hashtagService.replaceSpotHashtags(1L, List.of("x".repeat(51))));
 
         assertEquals("해시태그는 50자 이하로 입력해주세요.", e.getMessage());
