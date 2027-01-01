@@ -26,6 +26,7 @@ CREATE TABLE users (
 주의: 프로필 이미지는 user_profile_images 테이블에 별도로 저장됩니다.
 */
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -39,6 +40,7 @@ public class UserDto {
     private String loginId;
     private String username;
     private String email;
+    @JsonIgnore // API 응답에 포함되지 않도록 함
     private String passwordHash;
     private String loginTypeCode; // 로그인 타입 코드 (LOGIN_TYPE 그룹 참조: NOR, KAK, GOO)
     private String roleCode;

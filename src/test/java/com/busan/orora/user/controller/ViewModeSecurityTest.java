@@ -77,7 +77,7 @@ class ViewModeSecurityTest {
 
         // 회원 시점이어도 세션의 실제 권한은 그대로이고, DB 변경도 없어야 함
         assertEquals("ADMIN", ((UserDto) session.getAttribute(SessionUtil.LOGIN_USER)).getRoleCode());
-        verify(userService, never()).updateUser(any(), any());
+        verify(userService, never()).updateUser(any(), any(), any());
 
         changeViewMode(session, false)
                 .andExpect(status().isOk())

@@ -14,6 +14,7 @@ import com.busan.orora.commoncode.service.CommonCodeService;
 import com.busan.orora.spot.dto.SpotImageDto;
 import com.busan.orora.spot.service.SpotImageService;
 import com.busan.orora.review.service.ReviewService;
+import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.common.util.UrlUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -279,7 +282,8 @@ public class AdminController {
     // 사용자 수정
     @PutMapping("/users/{userId}")
     @ResponseBody
-    public Map<String, Object> updateUser(@PathVariable Long userId, @RequestBody Map<String, Object> request) {
+    public Map<String, Object> updateUser(@PathVariable Long userId, @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
         try {
             UserDto userDto = new UserDto();
@@ -293,7 +297,7 @@ public class AdminController {
                 userDto.setStatusCode(((String) request.get("status")).toUpperCase());
             }
 
-            UserDto updatedUser = userService.updateUser(userId, userDto);
+            UserDto updatedUser = userService.updateUser(userId, userDto, SessionUtil.getLoginUserId(httpRequest));
             response.put("success", true);
             response.put("user", updatedUser);
         } catch (Exception e) {
@@ -307,11 +311,12 @@ public class AdminController {
     // 사용자 상태 변경
     @PutMapping("/users/{userId}/status")
     @ResponseBody
-    public Map<String, Object> updateUserStatus(@PathVariable Long userId, @RequestBody Map<String, Object> request) {
+    public Map<String, Object> updateUserStatus(@PathVariable Long userId, @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
         try {
             String status = ((String) request.get("status")).toUpperCase();
-            userService.updateUserStatus(userId, status);
+            userService.updateUserStatus(userId, status, SessionUtil.getLoginUserId(httpRequest));
             response.put("success", true);
             response.put("message", "사용자 상태가 변경되었습니다.");
         } catch (Exception e) {
@@ -325,10 +330,10 @@ public class AdminController {
     // 사용자 삭제
     @DeleteMapping("/users/{userId}")
     @ResponseBody
-    public Map<String, Object> deleteUser(@PathVariable Long userId) {
+    public Map<String, Object> deleteUser(@PathVariable Long userId, HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
         try {
-            userService.deleteUser(userId);
+            userService.deleteUser(userId, SessionUtil.getLoginUserId(httpRequest));
             response.put("success", true);
             response.put("message", "사용자가 삭제되었습니다.");
         } catch (Exception e) {
@@ -870,7 +875,8 @@ public class AdminController {
     @PostMapping("/reports/{reportId}/process")
     @ResponseBody
     @Transactional
-    public Map<String, Object> processReport(@PathVariable Long reportId, @RequestBody Map<String, Object> request) {
+    public Map<String, Object> processReport(@PathVariable Long reportId, @RequestBody Map<String, Object> request,
+            HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
         try {
             String action = (String) request.get("action"); // 'resolved' 또는 'rejected'
@@ -921,7 +927,8 @@ public class AdminController {
                         case "temp_ban_30":
                         case "permanent_ban":
                             // 사용자 상태를 SUSPENDED로 변경
-                            userService.updateUserStatus(reportedUserId, "SUSPENDED");
+                            userService.updateUserStatus(reportedUserId, "SUSPENDED",
+                                    SessionUtil.getLoginUserId(httpRequest));
                             break;
                     }
                 }

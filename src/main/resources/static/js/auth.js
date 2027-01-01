@@ -168,7 +168,7 @@ function updateHeader() {
                     </div>` : ''}
                     <div class="user-dropdown">
                         <button class="user-dropdown-btn">
-                            <span class="username">${user.username || '사용자'}</span>
+                            <span class="username"></span>
                             <span class="dropdown-arrow">▼</span>
                         </button>
                         <div class="user-dropdown-menu">
@@ -184,6 +184,8 @@ function updateHeader() {
                     </div>
                 </div>
             `;
+            // 이름에 HTML이 들어 있어도 실행되지 않도록 텍스트로 넣음
+            loginBtn.querySelector('.username').textContent = user.username || '사용자';
             // 드롭다운 메뉴 초기화 (DOM 업데이트 후)
             setTimeout(() => {
                 initUserDropdown();

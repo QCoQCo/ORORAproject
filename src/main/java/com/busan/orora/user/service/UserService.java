@@ -9,6 +9,7 @@ import com.busan.orora.user.dto.UserProfileImageDto;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.web.multipart.MultipartFile;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.commoncode.service.CommonCodeService;
@@ -24,6 +25,9 @@ import java.util.List;
 @Service
 public class UserService {
     private static final Logger logger = LoggerFactory.getLogger(UserService.class);
+
+    /** 업로드된 프로필 이미지의 URL 접두사 (이 경로의 파일만 삭제 대상) */
+    private static final String PROFILE_IMAGE_URL_PREFIX = "/images/upload/profiles/";
 
     @Autowired
     private UserMapper userMapper;
@@ -58,6 +62,10 @@ public class UserService {
         // 비밀번호 암호화
         userDto.setPasswordHash(passwordEncoder.encode(rawPassword));
 
+        if (userDto.getRoleCode() != null && !userDto.getRoleCode().isEmpty()) {
+            validateCode("USER_ROLE", userDto.getRoleCode());
+        }
+
         // 기본값 설정
         if (userDto.getLoginTypeCode() == null || userDto.getLoginTypeCode().isEmpty()) {
             userDto.setLoginTypeCode("NOR");
@@ -87,7 +95,7 @@ public class UserService {
         // 프로필 이미지가 제공된 경우 DB에 저장
         if (imgName != null) {
             try {
-                String imgUrl = "/images/upload/profiles/" + imgName;
+                String imgUrl = PROFILE_IMAGE_URL_PREFIX + imgName;
 
                 // user_profile_images 테이블에 저장
                 UserProfileImageDto profileImageDto = new UserProfileImageDto();
@@ -163,25 +171,14 @@ public class UserService {
             throw new IllegalArgumentException("프로필 이미지 파일이 없습니다.");
         }
 
-        // 기존 프로필 이미지가 있으면 삭제
-        UserProfileImageDto existingImage = userProfileImageMapper.findRepImageByUserId(userId);
-        if (existingImage != null) {
-            // 기존 파일 삭제
-            String existingImageUrl = existingImage.getImageUrl();
-            // URL에서 파일명 추출 (예: /images/upload/profiles/uuid.jpg -> uuid.jpg)
-            if (existingImageUrl != null && existingImageUrl.contains("/")) {
-                String existingFileName = existingImageUrl.substring(existingImageUrl.lastIndexOf("/") + 1);
-                String filePath = profileImgLocation + File.separator + existingFileName;
-                fileService.deleteFile(filePath);
-            }
-            // 기존 이미지 삭제
-            userProfileImageMapper.deleteImage(existingImage.getId());
-        }
-
-        // 새 파일 업로드
+        // 새 파일을 먼저 저장 (이미지가 아니면 여기서 예외가 발생해 기존 이미지가 그대로 남음)
         String oriImgName = profileImgFile.getOriginalFilename();
         String imgName = fileService.uploadFile(profileImgLocation, oriImgName, profileImgFile.getBytes());
-        String imgUrl = "/images/upload/profiles/" + imgName;
+        String imgUrl = PROFILE_IMAGE_URL_PREFIX + imgName;
+        fileService.deleteFilesOnCompletion(List.of(filePathOf(imgUrl)), TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        // 기존 이미지 삭제 (파일은 커밋 후 삭제)
+        deleteProfileImage(userId);
 
         // user_profile_images 테이블에 저장
         UserProfileImageDto profileImageDto = new UserProfileImageDto();
@@ -199,24 +196,21 @@ public class UserService {
      * 사용자 프로필 이미지를 삭제합니다.
      * 
      * @param userId 사용자 ID
-     * @throws Exception 파일 삭제 또는 DB 업데이트 중 오류 발생 시
      */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteProfileImage(Long userId) throws Exception {
-        List<UserProfileImageDto> images = userProfileImageMapper.findImagesByUserId(userId);
-        if (images != null && !images.isEmpty()) {
-            for (UserProfileImageDto image : images) {
-                // 파일 삭제
-                String imageUrl = image.getImageUrl();
-                if (imageUrl != null && imageUrl.contains("/")) {
-                    String fileName = imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
-                    String filePath = profileImgLocation + File.separator + fileName;
-                    fileService.deleteFile(filePath);
-                }
-            }
-            // 데이터베이스에서 프로필 이미지 삭제
-            userProfileImageMapper.deleteImagesByUserId(userId);
-        }
+    @Transactional
+    public void deleteProfileImage(Long userId) {
+        List<String> filePaths = userProfileImageMapper.findImagesByUserId(userId).stream()
+                .map(UserProfileImageDto::getImageUrl)
+                .filter(imageUrl -> imageUrl.startsWith(PROFILE_IMAGE_URL_PREFIX))
+                .map(this::filePathOf)
+                .toList();
+        userProfileImageMapper.deleteImagesByUserId(userId);
+        fileService.deleteFilesOnCompletion(filePaths, TransactionSynchronization.STATUS_COMMITTED);
+    }
+
+    /** 업로드한 프로필 이미지의 URL을 파일 경로로 바꿉니다. */
+    private String filePathOf(String imageUrl) {
+        return profileImgLocation + File.separator + imageUrl.substring(PROFILE_IMAGE_URL_PREFIX.length());
     }
 
     /**
@@ -278,13 +272,16 @@ public class UserService {
     }
 
     /**
-     * 사용자 상태를 업데이트합니다.
+     * 사용자 상태를 업데이트합니다 (관리자용).
      * 
      * @param userId     사용자 ID
      * @param statusCode 상태 코드 (ACTIVE, INACTIVE, SUSPENDED)
+     * @param adminId    변경하는 관리자 ID
      */
     @Transactional
-    public void updateUserStatus(Long userId, String statusCode) {
+    public void updateUserStatus(Long userId, String statusCode, Long adminId) {
+        UserDto user = findUser(userId);
+        validateAccessChange(user, user.getRoleCode(), statusCode, adminId);
         userMapper.updateUserStatus(userId, statusCode);
     }
 
@@ -293,36 +290,72 @@ public class UserService {
      * 
      * @param userId  사용자 ID
      * @param userDto 업데이트할 사용자 정보
+     * @param adminId 변경하는 관리자 ID
      * @return 업데이트된 사용자 DTO
      */
     @Transactional
-    public UserDto updateUser(Long userId, UserDto userDto) {
-        UserDto existingUser = userMapper.findById(userId);
-        if (existingUser == null) {
-            throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
-        }
+    public UserDto updateUser(Long userId, UserDto userDto, Long adminId) {
+        UserDto existingUser = findUser(userId);
+        String roleCode = userDto.getRoleCode() != null ? userDto.getRoleCode() : existingUser.getRoleCode();
+        String statusCode = userDto.getStatusCode() != null ? userDto.getStatusCode() : existingUser.getStatusCode();
+        validateAccessChange(existingUser, roleCode, statusCode, adminId);
 
         existingUser.setUsername(userDto.getUsername());
         existingUser.setEmail(userDto.getEmail());
-        if (userDto.getRoleCode() != null) {
-            existingUser.setRoleCode(userDto.getRoleCode());
-        }
-        if (userDto.getStatusCode() != null) {
-            existingUser.setStatusCode(userDto.getStatusCode());
-        }
+        existingUser.setRoleCode(roleCode);
+        existingUser.setStatusCode(statusCode);
 
         userMapper.updateUser(existingUser);
         return userMapper.findById(userId);
     }
 
     /**
-     * 사용자를 삭제합니다.
+     * 사용자를 삭제합니다 (관리자용).
      * 
-     * @param userId 사용자 ID
+     * @param userId  사용자 ID
+     * @param adminId 삭제하는 관리자 ID
      */
     @Transactional
-    public void deleteUser(Long userId) {
+    public void deleteUser(Long userId, Long adminId) {
+        if (userId.equals(adminId)) {
+            throw new IllegalStateException("본인 계정은 삭제할 수 없습니다.");
+        }
+        deleteProfileImage(userId);
         userMapper.deleteUser(userId);
+    }
+
+    private UserDto findUser(Long userId) {
+        UserDto user = userMapper.findById(userId);
+        if (user == null) {
+            throw new IllegalArgumentException("사용자를 찾을 수 없습니다.");
+        }
+        return user;
+    }
+
+    /**
+     * 권한이나 상태를 바꿔도 되는지 확인합니다.
+     * 본인의 권한과 상태는 바꿀 수 없으므로, 변경하는 관리자 자신은 항상 관리자로 남습니다.
+     */
+    private void validateAccessChange(UserDto user, String newRoleCode, String newStatusCode, Long adminId) {
+        boolean roleChanged = !newRoleCode.equals(user.getRoleCode());
+        boolean statusChanged = !newStatusCode.equals(user.getStatusCode());
+        if ((roleChanged || statusChanged) && user.getId().equals(adminId)) {
+            throw new IllegalStateException("본인의 권한과 상태는 변경할 수 없습니다.");
+        }
+        if (roleChanged) {
+            validateCode("USER_ROLE", newRoleCode);
+        }
+        if (statusChanged) {
+            validateCode("USER_STATUS", newStatusCode);
+        }
+    }
+
+    /** 공통코드에 등록되어 있고 활성화된 값인지 확인합니다. */
+    private void validateCode(String groupCode, String code) {
+        CommonCodeDto codeDto = commonCodeService.getCodeByGroupAndCode(groupCode, code);
+        if (codeDto == null || !Boolean.TRUE.equals(codeDto.getIsActive())) {
+            throw new IllegalArgumentException("사용할 수 없는 권한 또는 상태입니다.");
+        }
     }
 
     /**
@@ -357,6 +390,11 @@ public class UserService {
 
         UserDto existingUser = userMapper.findByEmail(email);
         
+        // 일반 로그인과 같은 기준으로, 비활성화된 권한의 계정은 로그인할 수 없음
+        if (!isRoleActive(existingUser != null ? existingUser.getRoleCode() : "MEMBER")) {
+            throw new IllegalStateException("이용이 제한된 계정입니다. 관리자에게 문의해주세요.");
+        }
+
         if (existingUser != null) {
             // 기존 사용자가 있는 경우, 로그인 타입은 최신 값으로 업데이트
             // 닉네임(username)은 "사용자가 직접 수정할 수 있는 값"으로 취급하고,

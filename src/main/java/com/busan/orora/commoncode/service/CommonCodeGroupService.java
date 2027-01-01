@@ -44,12 +44,20 @@ public class CommonCodeGroupService {
 
     @Transactional
     public void updateGroup(CommonCodeGroupDto groupDto) {
+        if (CommonCodeService.SYSTEM_GROUPS.contains(groupDto.getGroupCode())
+                && Boolean.FALSE.equals(groupDto.getIsActive())) {
+            throw new IllegalStateException("시스템에서 사용하는 코드 그룹이라 비활성화할 수 없습니다.");
+        }
         groupDto.setUpdatedAt(LocalDateTime.now());
         groupMapper.updateGroup(groupDto);
     }
 
     @Transactional
     public void deleteGroup(Long id) {
+        CommonCodeGroupDto groupDto = groupMapper.findGroupById(id);
+        if (groupDto != null && CommonCodeService.SYSTEM_GROUPS.contains(groupDto.getGroupCode())) {
+            throw new IllegalStateException("시스템에서 사용하는 코드 그룹이라 삭제할 수 없습니다.");
+        }
         groupMapper.deleteGroup(id);
     }
 }
