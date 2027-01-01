@@ -90,11 +90,24 @@
     cd ORORAproject
     ```
 
-2. **카카오맵 API 키 설정**  
-   `src/main/resources/static/js/kakaoMap/script.js`에서 Kakao Developers 발급 JavaScript 키 입력
+2. **환경 설정** (Java 17, Docker 필요)
 
-3. **환경 설정**  
-   `application.yaml`(또는 `.env`)에 DB, OAuth2(카카오/구글) 등 설정
+    ```bash
+    cp .env.example .env
+    ```
+
+    | 항목                                   | 용도                                             | 비워 두면                 |
+    | -------------------------------------- | ------------------------------------------------ | ------------------------- |
+    | `DB_*`                                 | 로컬 DB 접속 (`.env.example`의 값을 그대로 사용) | 실행되지 않음             |
+    | `KAKAO_MAP_API_KEY`                    | 카카오맵 (Kakao Developers의 JavaScript 키)      | 지도만 표시되지 않음      |
+    | `KAKAO_*`, `GOOGLE_*`                  | 소셜 로그인                                      | 소셜 로그인만 사용 불가   |
+    | `MAIL_USERNAME`, `MAIL_PASSWORD`       | 아이디 찾기·비밀번호 재설정 메일 (Gmail 앱 비밀번호) | 메일만 발송되지 않음      |
+
+3. **로컬 DB 실행** (처음 실행할 때 테이블과 샘플 데이터가 만들어짐)
+
+    ```bash
+    docker compose up -d
+    ```
 
 4. **실행**
 
@@ -102,7 +115,13 @@
     ./gradlew bootRun
     ```
 
-    접속: `http://localhost:8080` (또는 설정한 포트)
+    접속: `http://localhost:8080`, 샘플 계정은 `db/sample_data.sql` 참고
+
+5. **테스트** (DB 없이 실행)
+
+    ```bash
+    ./gradlew test
+    ```
 
 ### 📁 프로젝트 구조 (핵심)
 
@@ -217,11 +236,24 @@
     cd ORORAproject
     ```
 
-2. **カカオマップAPIキー**  
-   `src/main/resources/static/js/kakaoMap/script.js` でKakao DevelopersのJavaScriptキーを設定
+2. **環境設定**（Java 17、Dockerが必要）
 
-3. **環境設定**  
-   `application.yaml`（または `.env`）でDB・OAuth2（カカオ/Google）等を設定
+    ```bash
+    cp .env.example .env
+    ```
+
+    | 項目                             | 用途                                                       | 空欄の場合                     |
+    | -------------------------------- | ---------------------------------------------------------- | ------------------------------ |
+    | `DB_*`                           | ローカルDB接続（`.env.example`の値をそのまま使用）         | 起動しない                     |
+    | `KAKAO_MAP_API_KEY`              | カカオマップ（Kakao DevelopersのJavaScriptキー）           | 地図のみ表示されない           |
+    | `KAKAO_*`, `GOOGLE_*`            | ソーシャルログイン                                         | ソーシャルログインのみ使用不可 |
+    | `MAIL_USERNAME`, `MAIL_PASSWORD` | ID検索・パスワード再設定メール（Gmailのアプリパスワード）  | メールのみ送信されない         |
+
+3. **ローカルDBの起動**（初回起動時にテーブルとサンプルデータを作成）
+
+    ```bash
+    docker compose up -d
+    ```
 
 4. **起動**
 
@@ -229,7 +261,13 @@
     ./gradlew bootRun
     ```
 
-    アクセス: `http://localhost:8080`（または設定したポート）
+    アクセス: `http://localhost:8080`、サンプルアカウントは `db/sample_data.sql` を参照
+
+5. **テスト**（DBなしで実行）
+
+    ```bash
+    ./gradlew test
+    ```
 
 ### 📁 プロジェクト構成（要）
 

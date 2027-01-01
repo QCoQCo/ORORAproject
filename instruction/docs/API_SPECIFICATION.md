@@ -252,11 +252,13 @@
 
 #### 8.3 소셜 로그인 특징
 
-- **자동 회원가입**: 소셜 로그인 시 이메일 기반으로 자동 회원가입 처리
+- **자동 회원가입**: 연결된 계정이 없으면 자동으로 회원가입 처리
+- **계정 연결**: 제공자의 회원 ID(`kakao_id`, `google_id`)로 먼저 찾고, 없을 때만 제공자가 인증한 이메일이 같은 계정에 연결. 한 번 연결되면 이메일을 바꿔도 같은 계정으로 로그인됨
+- **이용 제한**: 정지·비활성화된 계정은 `/pages/login/login?error=restricted`로 이동
 - **로그인 타입**: 사용자 테이블의 `login_type_code` 필드에 저장
-    - 카카오: `KAKAO`
-    - 구글: `GOOGLE`
-    - 일반 로그인: `NORMAL`
+    - 카카오: `KAK`
+    - 구글: `GOO`
+    - 일반 로그인: `NOR`
 - **세션 관리**: 일반 로그인과 동일하게 세션 기반 인증 사용
 - **사용자 정보**: 소셜 로그인 시 이메일과 이름을 자동으로 수집
 
@@ -778,7 +780,7 @@
 
 - **엔드포인트**: `POST /api/reviews`
 - **설명**: 새로운 리뷰 작성
-- **요청 형식**: `multipart/form-data` 또는 `application/json`
+- **요청 형식**: `multipart/form-data` 또는 `application/json` (그 외 Content-Type은 거부)
 - **요청 파라미터 (multipart/form-data)**:
     - `touristSpotId` (required): 관광지 ID
     - `title` (required): 리뷰 제목
@@ -1412,7 +1414,7 @@
 #### 3. 사용자 수정
 
 - **엔드포인트**: `PUT /api/admin/users/{userId}`
-- **설명**: 사용자 정보 수정
+- **설명**: 사용자 정보 수정. 본인의 권한과 상태는 바꿀 수 없고, 공통코드에 있는 활성 코드만 저장 가능
 - **경로 파라미터**:
     - `userId` (required): 사용자 ID
 - **요청 형식**: `application/json`
@@ -1445,7 +1447,7 @@
 #### 4. 사용자 상태 변경
 
 - **엔드포인트**: `PUT /api/admin/users/{userId}/status`
-- **설명**: 사용자 상태 변경
+- **설명**: 사용자 상태 변경 (본인은 변경 불가). 상태를 바꾸면 기간 정지의 해제 시각은 지워짐 (`SUSPENDED`로 바꾸면 무기한 정지)
 - **경로 파라미터**:
     - `userId` (required): 사용자 ID
 - **요청 형식**: `application/json`
@@ -1469,7 +1471,7 @@
 #### 5. 사용자 삭제
 
 - **엔드포인트**: `DELETE /api/admin/users/{userId}`
-- **설명**: 사용자 삭제
+- **설명**: 사용자 삭제 (본인은 삭제 불가)
 - **경로 파라미터**:
     - `userId` (required): 사용자 ID
 - **응답 형식**:
@@ -1574,7 +1576,7 @@
 #### 4. 코드 그룹 삭제
 
 - **엔드포인트**: `DELETE /api/admin/common-code-groups/{groupId}`
-- **설명**: 코드 그룹 삭제
+- **설명**: 코드 그룹 삭제. 시스템이 사용하는 그룹(`USER_ROLE`, `USER_STATUS`, `GENDER`, `REPORT_STATUS`, `LOGIN_TYPE`, `SPOT_CATEGORY`)은 삭제·비활성화 불가
 - **경로 파라미터**:
     - `groupId` (required): 코드 그룹 ID
 - **응답 형식**:
@@ -1684,7 +1686,7 @@
 #### 8. 코드 삭제
 
 - **엔드포인트**: `DELETE /api/admin/common-codes/{codeId}`
-- **설명**: 코드 삭제
+- **설명**: 코드 삭제. 시스템이 사용하는 그룹의 코드는 삭제 불가 (`USER_STATUS`, `GENDER`, `REPORT_STATUS`의 코드와 `USER_ROLE`의 `ADMIN`은 비활성화도 불가)
 - **경로 파라미터**:
     - `codeId` (required): 코드 ID
 - **응답 형식**:
@@ -1825,7 +1827,7 @@
 #### 2. 신고 처리
 
 - **엔드포인트**: `POST /api/admin/reports/{reportId}/process`
-- **설명**: 신고 처리 (처벌 적용)
+- **설명**: 신고 처리 (처벌 적용 또는 반려). 신고 상태, 계정 정지, 콘텐츠 숨김은 함께 적용되고 하나라도 실패하면 모두 취소됨
 - **경로 파라미터**:
     - `reportId` (required): 신고 ID
 - **요청 형식**: `application/json`
@@ -1835,20 +1837,22 @@
 {
     "action": "resolved",
     "reportType": "review",
-    "reportedUserId": 2,
     "penaltyType": "temp_ban_7",
-    "deleteContent": true
+    "hideContent": true
 }
 ```
 
-- **penaltyType 옵션**:
-    - `warning`: 경고
-    - `content_delete`: 콘텐츠 삭제
+- **action**: `resolved`(처벌 적용) 또는 `dismissed`(반려, `penaltyType`과 `hideContent`는 사용하지 않음)
+- **hideContent**: 정지와 함께 신고된 리뷰·댓글을 숨길지 여부. 숨긴 콘텐츠는 모든 화면과 검색에서 제외되고, 신고 기록은 남음
+- **penaltyType 옵션** (정지 대상은 신고된 콘텐츠의 작성자이며 서버가 확인):
+    - `content_hide`: 콘텐츠 숨김만
     - `temp_ban_1`: 1일 정지
     - `temp_ban_3`: 3일 정지
     - `temp_ban_7`: 7일 정지
     - `temp_ban_30`: 30일 정지
     - `permanent_ban`: 영구 정지
+    - 정지 기간이 끝나면 1분 안에 자동으로 해제됨. 이미 더 길게 정지된 계정의 기간은 줄어들지 않음
+- **거부되는 경우**: 이미 처리되었거나 없는 신고, 관리자 본인을 정지하는 경우
 - **응답 형식**:
 
 ```json
@@ -1927,8 +1931,8 @@
 2. **소셜 로그인 (OAuth2)**:
     - 카카오 로그인: `/oauth2/authorization/kakao`
     - 구글 로그인: `/oauth2/authorization/google`
-    - 소셜 로그인 시 자동 회원가입 처리 (이메일 기반)
-    - 로그인 타입 코드: `KAKAO`, `GOOGLE`, `NORMAL`
+    - 소셜 로그인 시 자동 회원가입 처리 (제공자 회원 ID로 연결, 처음에는 이메일로 연결)
+    - 로그인 타입 코드: `KAK`, `GOO`, `NOR`
     - 환경 변수 설정 필요:
         - 카카오: `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI`
         - 구글: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`
@@ -1948,4 +1952,4 @@
 8. **상태 코드**:
     - 사용자 상태: `ACTIVE`, `SUSPENDED`, `INACTIVE`
     - 신청 상태: `pending`, `approved`, `rejected`
-    - 신고 상태: `pending`, `resolved`, `rejected`
+    - 신고 상태: `pending`, `reviewed`, `resolved`, `dismissed`(반려)

@@ -12,6 +12,7 @@
 - **업로드 이미지 서빙 경로 표준화**: 업로드 이미지는 `/images/upload/**`로 서빙(WebMvcConfig 기준)
 - **스키마 반영**: `spot_requests`, `comment_reports`, `user_profile_images` 등 신청/신고/프로필이미지 관련 테이블 반영
 - **로그인 타입**: `users.login_type_code` 컬럼(마이그레이션: `add_login_type_migration.sql`) 반영
+- **소셜 계정 연결·기간 정지** (2027-01-01): `users.kakao_id`, `users.google_id`, `users.suspended_until` 컬럼(마이그레이션: `user_account_migration.sql`) 반영
 
 ## 중요 사항
 
@@ -236,8 +237,11 @@
 | email         | VARCHAR(255) | NOT NULL, UNIQUE            | -                                             | 이메일 주소 (고유값)                                                  |
 | password_hash | VARCHAR(255) | NOT NULL                    | -                                             | 비밀번호 해시값                                                       |
 | login_type_code | VARCHAR(50) | -                          | 'NOR'                                         | 로그인 타입 코드 (LOGIN_TYPE 그룹 참조: NOR/KAK/GOO)                  |
+| kakao_id      | VARCHAR(100) | NULL, UNIQUE                | -                                             | 카카오 회원 번호 (카카오 로그인을 한 계정만)                          |
+| google_id     | VARCHAR(100) | NULL, UNIQUE                | -                                             | 구글 계정 ID(sub) (구글 로그인을 한 계정만)                           |
 | role_code     | VARCHAR(50)  | -                           | 'MEMBER'                                      | 사용자 역할 코드 (USER_ROLE 그룹 참조: ADMIN, VIP, MEMBER)            |
 | status_code   | VARCHAR(50)  | -                           | 'ACTIVE'                                      | 사용자 상태 코드 (USER_STATUS 그룹 참조: ACTIVE, INACTIVE, SUSPENDED) |
+| suspended_until | DATETIME   | NULL                        | -                                             | 기간 정지가 끝나는 시각(UTC). SUSPENDED인데 NULL이면 무기한 정지      |
 | phone_number  | VARCHAR(20)  | NULL                        | -                                             | 전화번호                                                              |
 | address       | VARCHAR(80)  | NULL                        | -                                             | 주소                                                                  |
 | birth_date    | DATE         | NULL                        | -                                             | 생년월일                                                              |
@@ -252,6 +256,8 @@
 -   PRIMARY KEY: id
 -   UNIQUE: login_id
 -   UNIQUE: email
+-   UNIQUE: uk_users_kakao_id (kakao_id)
+-   UNIQUE: uk_users_google_id (google_id)
 -   INDEX: idx_login_id (login_id)
 -   INDEX: idx_email (email)
 -   INDEX: idx_login_type_code (login_type_code)
