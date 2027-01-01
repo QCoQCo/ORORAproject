@@ -1,9 +1,14 @@
 package com.busan.orora.common.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -13,6 +18,7 @@ import java.util.UUID;
  */
 @Service
 public class FileService {
+    private static final Logger logger = LoggerFactory.getLogger(FileService.class);
 
     /** 업로드를 허용하는 이미지 확장자 (소문자) */
     private static final Set<String> ALLOWED_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "webp");
@@ -142,6 +148,32 @@ public class FileService {
         if (file.exists()) {
             file.delete();
         }
+    }
+
+    /**
+     * 트랜잭션이 지정한 상태로 끝나면 파일을 삭제합니다.
+     * - STATUS_COMMITTED: DB에서 지운 뒤, 커밋된 경우에만 파일 삭제 (롤백되면 파일 유지)
+     * - STATUS_ROLLED_BACK: 이번 트랜잭션에서 저장한 파일을, 롤백된 경우에만 삭제
+     */
+    public void deleteFilesOnCompletion(List<String> filePaths, int targetStatus) {
+        if (filePaths.isEmpty()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != targetStatus) {
+                    return;
+                }
+                for (String filePath : filePaths) {
+                    try {
+                        deleteFile(filePath);
+                    } catch (Exception e) {
+                        logger.warn("파일 삭제 실패: {}", filePath, e);
+                    }
+                }
+            }
+        });
     }
 
     /**

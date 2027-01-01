@@ -544,8 +544,8 @@
 | user_id         | INT          | NOT NULL, FOREIGN KEY       | -                                             | 신청자 ID |
 | tourist_spot_id | INT          | NULL, FOREIGN KEY           | -                                             | 대상 관광지 ID (photo/edit에서 사용) |
 | request_type    | VARCHAR(20)  | NOT NULL                    | -                                             | `photo`/`spot`/`edit` |
-| image_url       | VARCHAR(500) | NULL                        | -                                             | 업로드 이미지 URL(단일 또는 쉼표구분 가능) |
-| img_name        | VARCHAR(255) | NULL                        | -                                             | 저장된 파일명(단일 또는 쉼표구분 가능) |
+| image_url       | VARCHAR(1000) | NULL                       | -                                             | 업로드 이미지 URL(단일 또는 쉼표구분 가능). 거부되면 파일을 삭제하고 비움 (`db/spot_request_image_migration.sql`) |
+| img_name        | VARCHAR(500) | NULL                        | -                                             | 저장된 파일명(단일 또는 쉼표구분 가능) |
 | ori_img_name    | VARCHAR(255) | NULL                        | -                                             | 원본 파일명(단일 또는 쉼표구분 가능) |
 | spot_title      | VARCHAR(80)  | NULL                        | -                                             | 관광지명(spot 신청) |
 | region_id       | INT          | NULL, FOREIGN KEY           | -                                             | 지역 ID(spot 신청) |

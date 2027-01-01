@@ -1,15 +1,19 @@
 package com.busan.orora.common.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class FileServiceTest {
 
@@ -47,6 +51,28 @@ class FileServiceTest {
         assertRejected("evil.jpg", HTML);
         assertRejected("evil.png", JPG);
         assertRejected("empty.png", new byte[0]);
+    }
+
+    @Test
+    void 커밋_후_삭제로_등록한_파일은_롤백되면_남는다() throws Exception {
+        String path = new File(uploadDir.toFile(), fileService.uploadFile(uploadDir.toString(), "a.png", PNG)).getPath();
+
+        completeTransaction(path, TransactionSynchronization.STATUS_ROLLED_BACK);
+        assertTrue(new File(path).exists());
+
+        completeTransaction(path, TransactionSynchronization.STATUS_COMMITTED);
+        assertFalse(new File(path).exists());
+    }
+
+    /** 커밋 후 삭제로 등록한 뒤, 트랜잭션이 주어진 상태로 끝난 상황을 만듭니다. */
+    private void completeTransaction(String path, int status) {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            fileService.deleteFilesOnCompletion(List.of(path), TransactionSynchronization.STATUS_COMMITTED);
+            TransactionSynchronizationManager.getSynchronizations().forEach(sync -> sync.afterCompletion(status));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     private void assertSaved(String originalFileName, byte[] data, String expectedExtension) throws Exception {

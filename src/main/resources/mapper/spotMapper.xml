@@ -25,6 +25,29 @@
         ORDER BY created_at DESC
     </select>
 
+    <!-- 비활성 관광지를 포함한 전체 조회 (관리자용) -->
+    <select id="findAllSpotsIncludingInactive" resultMap="SpotResultMap">
+        SELECT id, region_id, title, description, link_url, category_code, latitude, longitude, address,
+               is_active, view_count, created_at, updated_at
+        FROM tourist_spots
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 일반 사용자가 볼 수 있는 관광지(관광지와 카테고리가 모두 활성) 중 하나를 무작위로 조회
+         (두 테이블의 collation이 다르면 비교할 수 없으므로 COLLATE를 지정) -->
+    <select id="findRandomActiveSpotId" resultType="Long">
+        SELECT ts.id
+        FROM tourist_spots ts
+        WHERE ts.is_active = TRUE
+          AND NOT EXISTS (
+            SELECT 1
+            FROM common_codes cc
+            WHERE cc.group_code = 'SPOT_CATEGORY' AND cc.code = ts.category_code COLLATE utf8mb4_bin AND cc.is_active = FALSE
+          )
+        ORDER BY RAND()
+        LIMIT 1
+    </select>
+
     <select id="findSpotsByRegion" resultMap="SpotResultMap" parameterType="Long">
         SELECT id, region_id, title, description, link_url, category_code, latitude, longitude, address,
                is_active, view_count, created_at, updated_at

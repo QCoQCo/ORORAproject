@@ -7,7 +7,6 @@ import com.busan.orora.user.dto.UserDto;
 import com.busan.orora.user.service.UserService;
 import com.busan.orora.hashtag.service.HashtagService;
 import com.busan.orora.hashtag.dto.HashtagDto;
-import com.busan.orora.hashtag.mapper.HashtagMapper;
 import com.busan.orora.commoncode.dto.CommonCodeGroupDto;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.service.CommonCodeGroupService;
@@ -23,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,9 +49,6 @@ public class AdminController {
 
     @Autowired
     private HashtagService hashtagService;
-
-    @Autowired
-    private HashtagMapper hashtagMapper;
 
     @Autowired
     private CommonCodeGroupService commonCodeGroupService;
@@ -152,7 +149,6 @@ public class AdminController {
     // 관광지 추가
     @PostMapping("/tourist-spots")
     @ResponseBody
-    @Transactional
     public Map<String, Object> addTouristSpot(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -162,45 +158,10 @@ public class AdminController {
                 return response;
             }
 
-            // area01 형식의 regionKey를 regionId로 변환
-            String regionKey = (String) request.get("regionKey");
-            Long regionId = Long.parseLong(regionKey.replace("area", ""));
-
             SpotDto spotDto = new SpotDto();
-            spotDto.setRegionId(regionId);
-            spotDto.setTitle((String) request.get("title"));
-            spotDto.setDescription((String) request.get("description"));
-            spotDto.setLinkUrl((String) request.get("linkUrl"));
-            spotDto.setCategoryCode((String) request.get("categoryCode"));
-            // 위도/경도 설정
-            if (request.get("latitude") != null) {
-                spotDto.setLatitude(((Number) request.get("latitude")).doubleValue());
-            }
-            if (request.get("longitude") != null) {
-                spotDto.setLongitude(((Number) request.get("longitude")).doubleValue());
-            }
-            spotDto.setIsActive(true);
-            spotDto.setViewCount(0);
+            applySpotRequest(spotDto, request);
 
-            SpotDto savedSpot = spotService.addSpot(spotDto);
-
-            // 해시태그 처리
-            @SuppressWarnings("unchecked")
-            List<String> hashtagNames = (List<String>) request.get("hashtags");
-            if (hashtagNames != null && !hashtagNames.isEmpty()) {
-                for (String hashtagName : hashtagNames) {
-                    // 해시태그가 존재하는지 확인
-                    HashtagDto hashtag = hashtagService.getHashtagByName(hashtagName);
-                    if (hashtag == null) {
-                        // 해시태그가 없으면 생성
-                        hashtag = new HashtagDto();
-                        hashtag.setName(hashtagName);
-                        hashtagMapper.insertHashtag(hashtag);
-                    }
-                    // 관광지-해시태그 연결
-                    hashtagMapper.insertSpotHashtag(savedSpot.getId(), hashtag.getId());
-                }
-            }
+            SpotDto savedSpot = spotService.addSpot(spotDto, hashtagNames(request));
 
             response.put("success", true);
             response.put("spot", savedSpot);
@@ -215,7 +176,6 @@ public class AdminController {
     // 관광지 수정
     @PutMapping("/tourist-spots/{spotId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> updateTouristSpot(@PathVariable Long spotId, @RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -232,46 +192,9 @@ public class AdminController {
                 return response;
             }
 
-            // area01 형식의 regionKey를 regionId로 변환
-            String regionKey = (String) request.get("regionKey");
-            Long regionId = Long.parseLong(regionKey.replace("area", ""));
+            applySpotRequest(existingSpot, request);
 
-            existingSpot.setRegionId(regionId);
-            existingSpot.setTitle((String) request.get("title"));
-            existingSpot.setDescription((String) request.get("description"));
-            existingSpot.setLinkUrl((String) request.get("linkUrl"));
-            if (request.get("categoryCode") != null) {
-                existingSpot.setCategoryCode((String) request.get("categoryCode"));
-            }
-            // 위도/경도 설정
-            if (request.get("latitude") != null) {
-                existingSpot.setLatitude(((Number) request.get("latitude")).doubleValue());
-            } else {
-                existingSpot.setLatitude(null);
-            }
-            if (request.get("longitude") != null) {
-                existingSpot.setLongitude(((Number) request.get("longitude")).doubleValue());
-            } else {
-                existingSpot.setLongitude(null);
-            }
-
-            SpotDto updatedSpot = spotService.updateSpot(existingSpot);
-
-            // 해시태그 처리: 기존 해시태그 삭제 후 새로 추가
-            hashtagMapper.deleteSpotHashtags(spotId);
-            @SuppressWarnings("unchecked")
-            List<String> hashtagNames = (List<String>) request.get("hashtags");
-            if (hashtagNames != null && !hashtagNames.isEmpty()) {
-                for (String hashtagName : hashtagNames) {
-                    HashtagDto hashtag = hashtagService.getHashtagByName(hashtagName);
-                    if (hashtag == null) {
-                        hashtag = new HashtagDto();
-                        hashtag.setName(hashtagName);
-                        hashtagMapper.insertHashtag(hashtag);
-                    }
-                    hashtagMapper.insertSpotHashtag(spotId, hashtag.getId());
-                }
-            }
+            SpotDto updatedSpot = spotService.updateSpot(existingSpot, hashtagNames(request));
 
             response.put("success", true);
             response.put("spot", updatedSpot);
@@ -283,10 +206,36 @@ public class AdminController {
         return response;
     }
 
+    /** 관광지 추가·수정 요청 값을 DTO에 옮깁니다. */
+    private void applySpotRequest(SpotDto spotDto, Map<String, Object> request) {
+        // area01 형식의 regionKey를 regionId로 변환
+        String regionKey = (String) request.get("regionKey");
+        spotDto.setRegionId(Long.parseLong(regionKey.replace("area", "")));
+        spotDto.setTitle((String) request.get("title"));
+        spotDto.setDescription((String) request.get("description"));
+        spotDto.setLinkUrl((String) request.get("linkUrl"));
+        if (request.get("categoryCode") != null) {
+            spotDto.setCategoryCode((String) request.get("categoryCode"));
+        }
+        // 위치 정보 설정
+        Number latitude = (Number) request.get("latitude");
+        Number longitude = (Number) request.get("longitude");
+        spotDto.setLatitude(latitude != null ? latitude.doubleValue() : null);
+        spotDto.setLongitude(longitude != null ? longitude.doubleValue() : null);
+        spotDto.setAddress((String) request.get("address"));
+        if (request.get("isActive") != null) {
+            spotDto.setIsActive((Boolean) request.get("isActive"));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> hashtagNames(Map<String, Object> request) {
+        return (List<String>) request.get("hashtags");
+    }
+
     // 관광지 삭제
     @DeleteMapping("/tourist-spots/{spotId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteTouristSpot(@PathVariable Long spotId) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -304,7 +253,6 @@ public class AdminController {
     // 사용자 추가
     @PostMapping("/users")
     @ResponseBody
-    @Transactional
     public Map<String, Object> addUser(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -331,7 +279,6 @@ public class AdminController {
     // 사용자 수정
     @PutMapping("/users/{userId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> updateUser(@PathVariable Long userId, @RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -360,7 +307,6 @@ public class AdminController {
     // 사용자 상태 변경
     @PutMapping("/users/{userId}/status")
     @ResponseBody
-    @Transactional
     public Map<String, Object> updateUserStatus(@PathVariable Long userId, @RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -379,7 +325,6 @@ public class AdminController {
     // 사용자 삭제
     @DeleteMapping("/users/{userId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteUser(@PathVariable Long userId) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -417,7 +362,6 @@ public class AdminController {
     // 코드 그룹 추가
     @PostMapping("/common-code-groups")
     @ResponseBody
-    @Transactional
     public Map<String, Object> addCommonCodeGroup(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -448,7 +392,6 @@ public class AdminController {
     // 코드 그룹 수정
     @PutMapping("/common-code-groups/{groupId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> updateCommonCodeGroup(@PathVariable Long groupId,
             @RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
@@ -493,7 +436,6 @@ public class AdminController {
     // 코드 그룹 삭제
     @DeleteMapping("/common-code-groups/{groupId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteCommonCodeGroup(@PathVariable Long groupId) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -534,7 +476,6 @@ public class AdminController {
     // 코드 추가
     @PostMapping("/common-codes")
     @ResponseBody
-    @Transactional
     public Map<String, Object> addCommonCode(@RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -569,7 +510,6 @@ public class AdminController {
     // 코드 수정
     @PutMapping("/common-codes/{codeId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> updateCommonCode(@PathVariable Long codeId, @RequestBody Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -616,7 +556,6 @@ public class AdminController {
     // 코드 삭제
     @DeleteMapping("/common-codes/{codeId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteCommonCode(@PathVariable Long codeId) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -656,7 +595,9 @@ public class AdminController {
                 requestMap.put("description", request.getDescription());
                 requestMap.put("status", request.getStatus());
                 requestMap.put("rejectReason", request.getRejectReason());
-                requestMap.put("createdAt", request.getCreatedAt());
+                // DB 시각은 UTC이므로 시간대를 붙여 보냄 (없으면 화면에서 한국 시간으로 잘못 해석됨)
+                requestMap.put("createdAt",
+                        request.getCreatedAt() != null ? request.getCreatedAt().atOffset(ZoneOffset.UTC).toString() : null);
                 // 관광지 추가 신청 관련 추가 필드
                 requestMap.put("regionId", request.getRegionId());
                 requestMap.put("regionName", request.getRegionName());
@@ -681,93 +622,14 @@ public class AdminController {
     // 사진 추가 신청 승인
     @PutMapping("/spot-requests/{requestId}/approve")
     @ResponseBody
-    @Transactional
     public Map<String, Object> approveSpotRequest(
             @PathVariable Long requestId,
             @RequestBody(required = false) Map<String, Object> requestBody) {
         Map<String, Object> response = new HashMap<>();
         try {
-            // 1. 신청 정보 조회
-            com.busan.orora.spot.dto.SpotRequestDto request = spotRequestService.getRequestById(requestId);
-            if (request == null) {
-                response.put("success", false);
-                response.put("message", "신청을 찾을 수 없습니다.");
-                return response;
-            }
-
-            // 이미 처리된 신청은 다시 승인하지 않음 (이미지 중복 등록 방지)
-            if (!"pending".equals(request.getStatus())) {
-                response.put("success", false);
-                response.put("message", "이미 처리된 신청입니다.");
-                return response;
-            }
-
-            // 2. 신청 유형에 따라 처리
-            if ("photo".equals(request.getRequestType())) {
-                // 사진 추가 신청: 사진을 관광지에 추가
-                if (request.getTouristSpotId() == null) {
-                    response.put("success", false);
-                    response.put("message", "관광지 ID가 없습니다.");
-                    return response;
-                }
-                
-                // 이미지 URL이 있는 경우에만 추가
-                if (request.getImageUrl() != null && !request.getImageUrl().isEmpty()) {
-                    // 해당 관광지에 대표 이미지가 있는지 확인
-                    List<SpotImageDto> existingImages = spotImageService.getImagesBySpotId(request.getTouristSpotId());
-                    boolean hasRepImage = existingImages.stream()
-                            .anyMatch(img -> "Y".equals(img.getRepImgYn()));
-                    
-                    // 사진을 관광지 이미지로 추가 (대표 이미지가 없으면 대표로 설정)
-                    spotImageService.addImageByUrl(
-                            request.getTouristSpotId(), 
-                            request.getImageUrl(), 
-                            !hasRepImage  // 대표 이미지가 없으면 대표로 설정
-                    );
-                }
-            } else if ("spot".equals(request.getRequestType())) {
-                // 관광지 추가 신청:
-                // - 관광지 생성은 프론트(관리자 모달)에서 수행
-                // - 승인 시점에 생성된 touristSpotId를 받아 신청 이미지들을 관광지 이미지로 등록
-                Long createdSpotId = null;
-                if (requestBody != null && requestBody.get("touristSpotId") != null) {
-                    Object spotIdObj = requestBody.get("touristSpotId");
-                    if (spotIdObj instanceof Number) {
-                        createdSpotId = ((Number) spotIdObj).longValue();
-                    } else {
-                        try {
-                            createdSpotId = Long.parseLong(String.valueOf(spotIdObj));
-                        } catch (NumberFormatException ignore) {
-                            createdSpotId = null;
-                        }
-                    }
-                }
-
-                if (createdSpotId != null && createdSpotId > 0) {
-                    // 신청과 생성된 관광지 연결
-                    spotRequestService.updateRequestTouristSpotId(requestId, createdSpotId);
-
-                    // 신청 이미지들을 관광지 이미지로 등록
-                    String imageUrlStr = request.getImageUrl();
-                    if (imageUrlStr != null && !imageUrlStr.trim().isEmpty()) {
-                        // 기존 대표 이미지 여부 확인 (관리자가 추가로 업로드했을 수 있음)
-                        List<SpotImageDto> existingImages = spotImageService.getImagesBySpotId(createdSpotId);
-                        boolean hasRepImage = existingImages.stream()
-                                .anyMatch(img -> "Y".equals(img.getRepImgYn()));
-
-                        boolean setRepForFirst = !hasRepImage;
-                        for (String url : imageUrlStr.split(",")) {
-                            String normalized = url == null ? "" : url.trim();
-                            if (normalized.isEmpty()) continue;
-                            spotImageService.addImageByUrl(createdSpotId, normalized, setRepForFirst);
-                            setRepForFirst = false;
-                        }
-                    }
-                }
-            }
-
-            // 3. 신청 상태를 'approved'로 변경
-            spotRequestService.updateRequestStatus(requestId, "approved", null);
+            // 관광지 추가 신청은 관리자 화면에서 관광지를 먼저 만들고 그 ID를 함께 보냄
+            Number touristSpotId = requestBody != null ? (Number) requestBody.get("touristSpotId") : null;
+            spotRequestService.approveRequest(requestId, touristSpotId != null ? touristSpotId.longValue() : null);
 
             response.put("success", true);
             response.put("message", "신청이 승인되었습니다.");
@@ -782,34 +644,15 @@ public class AdminController {
     // 사진 추가 신청 거부
     @PutMapping("/spot-requests/{requestId}/reject")
     @ResponseBody
-    @Transactional
     public Map<String, Object> rejectSpotRequest(@PathVariable Long requestId,
             @RequestBody Map<String, Object> requestBody) {
         Map<String, Object> response = new HashMap<>();
         try {
-            // 1. 신청 정보 조회
-            com.busan.orora.spot.dto.SpotRequestDto request = spotRequestService.getRequestById(requestId);
-            if (request == null) {
-                response.put("success", false);
-                response.put("message", "신청을 찾을 수 없습니다.");
-                return response;
-            }
-
-            // 이미 처리된 신청은 다시 거부하지 않음 (승인된 신청이 거부로 바뀌는 것 방지)
-            if (!"pending".equals(request.getStatus())) {
-                response.put("success", false);
-                response.put("message", "이미 처리된 신청입니다.");
-                return response;
-            }
-
-            // 2. 거부 사유 추출
             String reason = (String) requestBody.get("reason");
             if (reason == null || reason.trim().isEmpty()) {
                 reason = "사유 없음";
             }
-
-            // 3. 신청 상태를 'rejected'로 변경 및 거부 사유 저장
-            spotRequestService.updateRequestStatus(requestId, "rejected", reason);
+            spotRequestService.rejectRequest(requestId, reason);
 
             response.put("success", true);
             response.put("message", "신청이 거부되었습니다.");
@@ -824,7 +667,6 @@ public class AdminController {
     // 사진/관광지 추가 신청 삭제
     @DeleteMapping("/spot-requests/{requestId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteSpotRequest(@PathVariable Long requestId) {
         Map<String, Object> response = new HashMap<>();
         try {
@@ -864,7 +706,7 @@ public class AdminController {
     public Map<String, Object> deleteSpotImage(@PathVariable Long imageId) {
         Map<String, Object> response = new HashMap<>();
         try {
-            spotImageService.deleteImage(imageId);
+            spotImageService.deleteSpotImage(imageId);
             response.put("success", true);
             response.put("message", "이미지가 삭제되었습니다.");
         } catch (Exception e) {

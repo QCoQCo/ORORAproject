@@ -54,9 +54,15 @@ function parseAsKstDate(dateInput) {
 function formatDate(dateString, format = 'default') {
     if (!dateString) return '';
 
-    const dateStr = dateString.toString();
+    let dateStr = dateString.toString();
 
-    // 날짜 문자열에서 직접 년/월/일 추출 (시간대 변환 없이)
+    // 시간대가 붙은 값(UTC 등)은 한국 시간으로 바꾼 뒤 날짜를 추출
+    if (/([zZ]|[+-]\d{2}:?\d{2})$/.test(dateStr) && /T\d{2}:/.test(dateStr)) {
+        const time = new Date(dateStr).getTime();
+        if (!isNaN(time)) dateStr = new Date(time + 9 * 60 * 60 * 1000).toISOString();
+    }
+
+    // 날짜 문자열에서 직접 년/월/일 추출
     const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
     if (match) {
         const year = parseInt(match[1]);

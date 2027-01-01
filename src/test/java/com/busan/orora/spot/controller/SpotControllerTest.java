@@ -19,7 +19,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 
-import com.busan.orora.common.service.FileService;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.service.CommonCodeService;
@@ -49,8 +48,6 @@ class SpotControllerTest {
     private RegionService regionService;
     @Mock
     private SpotRequestService spotRequestService;
-    @Mock
-    private FileService fileService;
     @Mock
     private CommonCodeService commonCodeService;
 

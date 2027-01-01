@@ -574,6 +574,8 @@
     - `regions`는 **배열이 아니라 객체(Map)** 입니다.
     - 키(`area01`, `area02` ...)는 UI 편의를 위한 순번 키이며, 실제 행정 코드 값은 `code`(= `regions.area_code`)에 들어갑니다.
 
+> 아래 3~5번 신청은 로그인이 필요하고, 한 사용자가 검토 대기 상태로 둘 수 있는 신청은 10건까지입니다.
+
 ### 3. 사진 등록 신청
 
 - **엔드포인트**: `POST /api/spot-requests/photo`
@@ -609,7 +611,7 @@
     - `longitude` (optional): 경도
     - `address` (optional): 주소
     - `image` (optional): 단일 이미지 파일
-    - `images` (optional): 다중 이미지 파일
+    - `images` (optional): 다중 이미지 파일 (화면에서는 10장까지)
 - **응답 형식**:
 
 ```json
@@ -1161,7 +1163,7 @@
 #### 1. 관광지 목록 조회
 
 - **엔드포인트**: `GET /api/admin/tourist-spots`
-- **설명**: 모든 관광지 목록 조회 (관리자용)
+- **설명**: 비활성 관광지를 포함한 모든 관광지 목록 조회 (관리자용)
 - **응답 형식**:
 
 ```json
@@ -1204,9 +1206,14 @@
     "categoryCode": "ATTRACTION",
     "latitude": 35.1794,
     "longitude": 129.0756,
+    "address": "부산시 해운대구",
+    "isActive": true,
     "hashtags": ["해시태그1", "해시태그2"]
 }
 ```
+
+- `address`: 80자 이하, `isActive`: `false`면 관리자만 볼 수 있음(생략하면 추가는 활성, 수정은 그대로), `hashtags`: 태그마다 50자 이하
+- 관광지와 해시태그는 함께 저장되며, 하나라도 실패하면 모두 저장되지 않음
 
 - **응답 형식**:
 
@@ -1239,9 +1246,14 @@
     "categoryCode": "ATTRACTION",
     "latitude": 35.1794,
     "longitude": 129.0756,
+    "address": "부산시 해운대구",
+    "isActive": true,
     "hashtags": ["해시태그1", "해시태그2"]
 }
 ```
+
+- `address`: 80자 이하, `isActive`: `false`면 관리자만 볼 수 있음(생략하면 추가는 활성, 수정은 그대로), `hashtags`: 태그마다 50자 이하
+- 관광지와 해시태그는 함께 저장되며, 하나라도 실패하면 모두 저장되지 않음
 
 - **응답 형식**:
 
@@ -1258,7 +1270,7 @@
 #### 4. 관광지 삭제
 
 - **엔드포인트**: `DELETE /api/admin/tourist-spots/{spotId}`
-- **설명**: 관광지 삭제
+- **설명**: 관광지 삭제 (업로드한 관광지 이미지 파일도 함께 삭제)
 - **경로 파라미터**:
     - `spotId` (required): 관광지 ID
 - **응답 형식**:
@@ -1295,7 +1307,7 @@
 #### 6. 관광지 이미지 추가
 
 - **엔드포인트**: `POST /api/admin/tourist-spots/{spotId}/images`
-- **설명**: 관광지에 이미지 추가
+- **설명**: 관광지에 이미지 추가 (대표 이미지가 없을 때만 첫 장이 대표가 됨)
 - **경로 파라미터**:
     - `spotId` (required): 관광지 ID
 - **요청 형식**: `multipart/form-data`
@@ -1313,7 +1325,7 @@
 #### 7. 관광지 이미지 삭제
 
 - **엔드포인트**: `DELETE /api/admin/tourist-spots/images/{imageId}`
-- **설명**: 관광지 이미지 삭제
+- **설명**: 관광지 이미지와 업로드 파일 삭제 (대표 이미지를 삭제하면 남은 이미지 중 하나가 대표가 됨)
 - **경로 파라미터**:
     - `imageId` (required): 이미지 ID
 - **응답 형식**:
@@ -1708,7 +1720,7 @@
             "description": "신청 설명",
             "status": "pending",
             "rejectReason": null,
-            "createdAt": "2024-01-01T00:00:00",
+            "createdAt": "2024-01-01T00:00:00Z",
             "regionId": 1,
             "regionName": "해운대구",
             "linkUrl": "https://example.com",
@@ -1724,9 +1736,10 @@
 #### 2. 사진 추가 신청 승인
 
 - **엔드포인트**: `PUT /api/admin/spot-requests/{requestId}/approve`
-- **설명**: 사진 추가 신청 승인 (사진을 관광지에 추가)
+- **설명**: 신청 승인. 사진 추가 신청은 사진을 관광지에 추가하고, 관광지 추가 신청은 관리자가 만든 관광지에 신청 이미지를 등록
 - **경로 파라미터**:
     - `requestId` (required): 신청 ID
+- **요청 본문** (관광지 추가 신청만): `{ "touristSpotId": 87 }`
 - **응답 형식**:
 
 ```json
@@ -1739,7 +1752,7 @@
 #### 3. 사진 추가 신청 거부
 
 - **엔드포인트**: `PUT /api/admin/spot-requests/{requestId}/reject`
-- **설명**: 사진 추가 신청 거부
+- **설명**: 신청 거부 (첨부 이미지 파일을 삭제하고 `imageUrl`을 비움)
 - **경로 파라미터**:
     - `requestId` (required): 신청 ID
 - **요청 형식**: `application/json`
@@ -1763,7 +1776,7 @@
 #### 4. 사진/관광지 추가 신청 삭제
 
 - **엔드포인트**: `DELETE /api/admin/spot-requests/{requestId}`
-- **설명**: 신청 삭제
+- **설명**: 신청 삭제 (관광지 이미지로 쓰이지 않는 첨부 파일도 함께 삭제)
 - **경로 파라미터**:
     - `requestId` (required): 신청 ID
 - **응답 형식**:

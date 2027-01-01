@@ -24,6 +24,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class SpotService {
+    private static final int MAX_ADDRESS_LENGTH = 80;
+
     @Autowired
     private SpotMapper spotMapper;
 
@@ -42,8 +44,9 @@ public class SpotService {
     @Autowired
     private CommonCodeService commonCodeService;
 
+    /** 관리자용 전체 목록 (비활성 관광지 포함) */
     public List<SpotDto> getAllSpots() {
-        return spotMapper.findAllSpots();
+        return spotMapper.findAllSpotsIncludingInactive();
     }
 
     public List<SpotDto> getSpotsByRegion(Long regionId) {
@@ -54,8 +57,15 @@ public class SpotService {
         return spotMapper.findSpotById(id);
     }
 
+    /** 메인 화면의 랜덤 관광지 링크용. 볼 수 있는 관광지가 없으면 null */
+    public Long getRandomActiveSpotId() {
+        return spotMapper.findRandomActiveSpotId();
+    }
+
+    /** 해시태그 저장에 실패하면 관광지 추가도 함께 롤백됩니다. */
     @Transactional
-    public SpotDto addSpot(SpotDto spotDto) {
+    public SpotDto addSpot(SpotDto spotDto, List<String> hashtagNames) {
+        validateAddress(spotDto);
         if (spotDto.getViewCount() == null) {
             spotDto.setViewCount(0);
         }
@@ -63,17 +73,28 @@ public class SpotService {
             spotDto.setIsActive(true);
         }
         spotMapper.insertSpot(spotDto);
+        hashtagService.replaceSpotHashtags(spotDto.getId(), hashtagNames);
         return spotDto;
     }
 
+    /** 해시태그 저장에 실패하면 관광지 수정도 함께 롤백됩니다. */
     @Transactional
-    public SpotDto updateSpot(SpotDto spotDto) {
+    public SpotDto updateSpot(SpotDto spotDto, List<String> hashtagNames) {
+        validateAddress(spotDto);
         spotMapper.updateSpot(spotDto);
+        hashtagService.replaceSpotHashtags(spotDto.getId(), hashtagNames);
         return spotMapper.findSpotById(spotDto.getId());
+    }
+
+    private void validateAddress(SpotDto spotDto) {
+        if (spotDto.getAddress() != null && spotDto.getAddress().length() > MAX_ADDRESS_LENGTH) {
+            throw new IllegalArgumentException("주소는 " + MAX_ADDRESS_LENGTH + "자 이하로 입력해주세요.");
+        }
     }
 
     @Transactional
     public void deleteSpot(Long id) {
+        spotImageService.deleteSpotImagesBySpotId(id);
         spotMapper.deleteSpot(id);
     }
 

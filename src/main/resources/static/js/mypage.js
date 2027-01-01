@@ -855,7 +855,7 @@ function createRequestHTML(request) {
                     .map(
                         (url, index) => `
                     <div style="position: relative; display: inline-block; margin: 5px;">
-                        <img src="${url.trim()}" alt="신청 이미지 ${index + 1}" 
+                        <img src="${url.trim()}" alt="신청 이미지 ${index + 1}" onerror="this.style.display='none'"
                              style="width: 80px; height: 80px; object-fit: cover; border-radius: 4px; cursor: pointer; border: 2px solid ${index === 0 ? '#28a745' : '#ddd'};" 
                              onclick="openImageModal('${url.trim()}')" />
                         ${index === 0 ? '<span style="position: absolute; top: 2px; left: 2px; background: #28a745; color: white; padding: 1px 4px; border-radius: 3px; font-size: 0.65rem;">대표</span>' : ''}
@@ -876,7 +876,7 @@ function createRequestHTML(request) {
                 // 단일 이미지
                 imagePreview = `
                     <div style="margin-top: 10px; position: relative; display: inline-block;">
-                        <img src="${firstImageUrl.trim()}" alt="신청 이미지" 
+                        <img src="${firstImageUrl.trim()}" alt="신청 이미지" onerror="this.style.display='none'"
                              style="max-width: 150px; max-height: 150px; border-radius: 4px; cursor: pointer; border: 2px solid #ddd;" 
                              onclick="openImageModal('${firstImageUrl.trim()}')" />
                     </div>

@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.busan.orora.commoncode.dto.CommonCodeDto;
 import com.busan.orora.commoncode.service.CommonCodeService;
+import com.busan.orora.spot.service.SpotService;
 
 @Controller
 public class PageController {
@@ -22,18 +23,15 @@ public class PageController {
     @Autowired
     private CommonCodeService commonCodeService;
 
+    @Autowired
+    private SpotService spotService;
+
     // Index page
     @GetMapping({ "/", "/index" })
     public String index(Model model) {
-        List<CommonCodeDto> allCodes = commonCodeService.getAllCodes();
-        
-        Long randId = 1L;
-        
-        if (allCodes != null && !allCodes.isEmpty()) {
-            int randomIndex = (int)(Math.random() * allCodes.size());
-            randId = allCodes.get(randomIndex).getId(); 
-        }
-        
+        // "상세 정보" 카드가 여는 관광지 (볼 수 있는 관광지 중 무작위)
+        Long randId = spotService.getRandomActiveSpotId();
+
         model.addAttribute("randId", randId);
         return "index";
     }

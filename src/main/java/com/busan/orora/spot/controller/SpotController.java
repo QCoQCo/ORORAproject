@@ -5,7 +5,6 @@ import com.busan.orora.hashtag.dto.HashtagDto;
 import com.busan.orora.hashtag.service.HashtagService;
 import com.busan.orora.region.dto.RegionDto;
 import com.busan.orora.region.service.RegionService;
-import com.busan.orora.common.service.FileService;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.common.util.UrlUtil;
 import com.busan.orora.spot.dto.SpotDto;
@@ -15,7 +14,6 @@ import com.busan.orora.spot.service.SpotImageService;
 import com.busan.orora.spot.service.SpotRequestService;
 import com.busan.orora.spot.service.SpotService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -60,13 +58,7 @@ public class SpotController {
     private SpotRequestService spotRequestService;
     
     @Autowired
-    private FileService fileService;
-    
-    @Autowired
     private com.busan.orora.commoncode.service.CommonCodeService commonCodeService;
-    
-    @Value("${file.upload.spotImgLocation}")
-    private String spotImgLocation;
 
     /**
      * 관광지 상세 정보 조회
@@ -218,24 +210,15 @@ public class SpotController {
                 return ResponseEntity.badRequest().body(response);
             }
 
-            // 2. 파일 저장
-            String oriImgName = image.getOriginalFilename();
-            String imgName = fileService.uploadFile(spotImgLocation, oriImgName, image.getBytes());
-            String imgUrl = "/images/upload/spots/" + imgName;
-
-            // 3. 신청 정보 생성
+            // 2. 신청 정보 생성
             SpotRequestDto requestDto = new SpotRequestDto();
             requestDto.setUserId(userId);
             requestDto.setTouristSpotId(spotId);
             requestDto.setRequestType("photo");
-            requestDto.setImageUrl(imgUrl);
-            requestDto.setImgName(imgName);
-            requestDto.setOriImgName(oriImgName);
             requestDto.setDescription(description != null ? description : "");
-            requestDto.setStatus("pending");
 
-            // 4. DB에 저장
-            spotRequestService.addRequest(requestDto);
+            // 3. 이미지와 함께 저장
+            spotRequestService.addRequest(requestDto, List.of(image));
 
             response.put("success", true);
             response.put("message", "사진 등록 신청이 완료되었습니다. 관리자 검토 후 반영됩니다.");
@@ -301,38 +284,14 @@ public class SpotController {
                 return ResponseEntity.badRequest().body(response);
             }
 
-            // 2. 이미지 파일 처리 (선택사항)
-            // 여러 이미지를 모두 저장하고 URL을 쉼표로 구분하여 저장
-            List<String> imageUrls = new ArrayList<>();
-            List<String> imgNames = new ArrayList<>();
-            List<String> oriImgNames = new ArrayList<>();
-            
-            // 단일 이미지 처리
+            // 2. 이미지 파일 모으기 (선택사항)
+            List<MultipartFile> uploadedImages = new ArrayList<>();
             if (image != null && !image.isEmpty()) {
-                String oriName = image.getOriginalFilename();
-                String savedName = fileService.uploadFile(spotImgLocation, oriName, image.getBytes());
-                imageUrls.add("/images/upload/spots/" + savedName);
-                imgNames.add(savedName);
-                oriImgNames.add(oriName);
+                uploadedImages.add(image);
             }
-            
-            // 다중 이미지 처리
-            if (images != null && !images.isEmpty()) {
-                for (MultipartFile img : images) {
-                    if (img != null && !img.isEmpty()) {
-                        String oriName = img.getOriginalFilename();
-                        String savedName = fileService.uploadFile(spotImgLocation, oriName, img.getBytes());
-                        imageUrls.add("/images/upload/spots/" + savedName);
-                        imgNames.add(savedName);
-                        oriImgNames.add(oriName);
-                    }
-                }
+            if (images != null) {
+                images.stream().filter(img -> !img.isEmpty()).forEach(uploadedImages::add);
             }
-            
-            // URL들을 쉼표로 구분하여 저장
-            String imageUrl = imageUrls.isEmpty() ? null : String.join(",", imageUrls);
-            String imgName = imgNames.isEmpty() ? null : String.join(",", imgNames);
-            String oriImgName = oriImgNames.isEmpty() ? null : String.join(",", oriImgNames);
 
             // 3. 신청 정보 생성
             SpotRequestDto requestDto = new SpotRequestDto();
@@ -343,18 +302,14 @@ public class SpotController {
             requestDto.setLinkUrl(linkUrl);
             requestDto.setHashtags(hashtags);
             requestDto.setDescription(description);
-            requestDto.setImageUrl(imageUrl);
-            requestDto.setImgName(imgName);
-            requestDto.setOriImgName(oriImgName);
-            requestDto.setStatus("pending");
-            
+
             // 위치 정보 설정
             requestDto.setLatitude(latitude);
             requestDto.setLongitude(longitude);
             requestDto.setAddress(address);
 
-            // 4. DB에 저장
-            spotRequestService.addRequest(requestDto);
+            // 4. 이미지와 함께 저장
+            spotRequestService.addRequest(requestDto, uploadedImages);
 
             response.put("success", true);
             response.put("message", "관광지 추가 신청이 완료되었습니다. 관리자 검토 후 반영됩니다.");
@@ -398,30 +353,15 @@ public class SpotController {
                 return ResponseEntity.badRequest().body(response);
             }
 
-            // 2. 이미지 파일 처리 (선택사항)
-            String imageUrl = null;
-            String imgName = null;
-            String oriImgName = null;
-            
-            if (image != null && !image.isEmpty()) {
-                oriImgName = image.getOriginalFilename();
-                imgName = fileService.uploadFile(spotImgLocation, oriImgName, image.getBytes());
-                imageUrl = "/images/upload/spots/" + imgName;
-            }
-
-            // 3. 신청 정보 생성
+            // 2. 신청 정보 생성
             SpotRequestDto requestDto = new SpotRequestDto();
             requestDto.setUserId(userId);
             requestDto.setTouristSpotId(spotId);
             requestDto.setRequestType("edit");
             requestDto.setDescription(content);
-            requestDto.setImageUrl(imageUrl);
-            requestDto.setImgName(imgName);
-            requestDto.setOriImgName(oriImgName);
-            requestDto.setStatus("pending");
 
-            // 4. DB에 저장
-            spotRequestService.addRequest(requestDto);
+            // 3. 이미지(선택사항)와 함께 저장
+            spotRequestService.addRequest(requestDto, image == null || image.isEmpty() ? List.of() : List.of(image));
 
             response.put("success", true);
             response.put("message", "관광지 정보 수정요청이 완료되었습니다. 관리자 검토 후 반영됩니다.");

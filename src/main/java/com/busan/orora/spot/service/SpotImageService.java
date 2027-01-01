@@ -6,10 +6,13 @@ import com.busan.orora.spot.mapper.SpotImageMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -17,6 +20,9 @@ import java.util.List;
  */
 @Service
 public class SpotImageService {
+
+    /** 업로드된 관광지 이미지의 URL 접두사 (이 경로의 파일만 삭제 대상) */
+    static final String SPOT_IMAGE_URL_PREFIX = "/images/upload/spots/";
 
     @Autowired
     private SpotImageMapper spotImageMapper;
@@ -41,10 +47,10 @@ public class SpotImageService {
 
         if (!spotImgFile.isEmpty()) {
             // 1. FileService를 통해 물리적 파일 저장
-            imgName = fileService.uploadFile(spotImgLocation, oriImgName, spotImgFile.getBytes());
+            imgName = upload(spotImgFile);
 
             // 2. 웹 접근 URL 생성
-            imgUrl = "/images/upload/spots/" + imgName;
+            imgUrl = SPOT_IMAGE_URL_PREFIX + imgName;
         }
 
         // 3. DTO에 정보 설정
@@ -57,8 +63,40 @@ public class SpotImageService {
     }
 
     /**
+     * 관광지 이미지 파일을 저장하고 저장된 파일명을 반환합니다.
+     * 호출한 쪽의 트랜잭션이 롤백되면 저장한 파일도 삭제됩니다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String upload(MultipartFile file) throws Exception {
+        String imgName = fileService.uploadFile(spotImgLocation, file.getOriginalFilename(), file.getBytes());
+        fileService.deleteFilesOnCompletion(List.of(spotImgLocation + File.separator + imgName),
+                TransactionSynchronization.STATUS_ROLLED_BACK);
+        return imgName;
+    }
+
+    /**
+     * 업로드된 이미지의 파일을 커밋 후 삭제합니다.
+     * 기본 제공 이미지와 관광지 이미지로 등록되어 있는 파일은 삭제하지 않습니다.
+     */
+    @Transactional
+    public void deleteUnusedFiles(List<String> imageUrls) {
+        List<String> filePaths = new ArrayList<>();
+        for (String imageUrl : imageUrls) {
+            if (imageUrl.startsWith(SPOT_IMAGE_URL_PREFIX) && spotImageMapper.countImagesByUrl(imageUrl) == 0) {
+                filePaths.add(spotImgLocation + File.separator + imageUrl.substring(SPOT_IMAGE_URL_PREFIX.length()));
+            }
+        }
+        fileService.deleteFilesOnCompletion(filePaths, TransactionSynchronization.STATUS_COMMITTED);
+    }
+
+    /** 관광지에 대표 이미지가 있는지 확인합니다. */
+    public boolean hasRepresentativeImage(Long spotId) {
+        return spotImageMapper.findImagesBySpotId(spotId).stream().anyMatch(img -> "Y".equals(img.getRepImgYn()));
+    }
+
+    /**
      * 여러 개의 관광지 이미지를 저장합니다.
-     * 첫 번째 이미지는 대표 이미지로 설정됩니다.
+     * 대표 이미지가 아직 없으면 첫 번째 이미지가 대표 이미지로 설정됩니다.
      * 
      * @param spotId 관광지 ID
      * @param spotImgFiles 업로드된 이미지 파일 리스트
@@ -66,8 +104,8 @@ public class SpotImageService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void saveSpotImages(Long spotId, List<MultipartFile> spotImgFiles) throws Exception {
-        int repImageIndex = 0;
-        
+        boolean hasRepImage = hasRepresentativeImage(spotId);
+
         for (MultipartFile spotImgFile : spotImgFiles) {
             if (spotImgFile == null || spotImgFile.isEmpty()) {
                 continue;  // 빈 파일은 건너뛰기
@@ -76,16 +114,11 @@ public class SpotImageService {
             SpotImageDto spotImageDto = new SpotImageDto();
             spotImageDto.setTouristSpotId(spotId);
 
-            // 첫 번째 이미지를 대표 이미지로 설정
-            if (repImageIndex == 0) {
-                spotImageDto.setRepImgYn("Y");
-            } else {
-                spotImageDto.setRepImgYn("N");
-            }
+            spotImageDto.setRepImgYn(hasRepImage ? "N" : "Y");
 
             // 이미지 저장
             saveSpotImage(spotImageDto, spotImgFile);
-            repImageIndex++;
+            hasRepImage = true;
         }
     }
 
@@ -148,25 +181,24 @@ public class SpotImageService {
     }
 
     /**
-     * 특정 이미지를 삭제합니다.
+     * 특정 이미지를 삭제합니다. 대표 이미지를 삭제하면 남은 이미지 중 가장 먼저 등록한 것이 대표가 됩니다.
      * 
      * @param imageId 이미지 ID
-     * @throws Exception 파일 삭제 또는 DB 삭제 중 오류 발생 시
      */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteSpotImage(Long imageId) throws Exception {
-        // 이미지 정보 조회 (파일 삭제를 위해)
-        // 현재 Mapper에 findImageById가 없으므로, 필요시 추가 구현 필요
-        
-        // 데이터베이스에서 삭제
+    @Transactional
+    public void deleteSpotImage(Long imageId) {
+        SpotImageDto image = spotImageMapper.findImageById(imageId);
+        if (image == null) {
+            throw new IllegalArgumentException("이미지를 찾을 수 없습니다.");
+        }
         spotImageMapper.deleteImage(imageId);
-    }
 
-    /**
-     * 특정 이미지를 삭제합니다. (관리자용 alias)
-     */
-    public void deleteImage(Long imageId) throws Exception {
-        deleteSpotImage(imageId);
+        if ("Y".equals(image.getRepImgYn()) && !hasRepresentativeImage(image.getTouristSpotId())) {
+            spotImageMapper.findImagesBySpotId(image.getTouristSpotId()).stream()
+                    .findFirst()
+                    .ifPresent(next -> spotImageMapper.setRepImage(next.getId()));
+        }
+        deleteUnusedFiles(List.of(image.getImageUrl()));
     }
 
     /**
@@ -179,7 +211,7 @@ public class SpotImageService {
         // 1. 해당 이미지의 관광지 ID 조회
         SpotImageDto image = spotImageMapper.findImageById(imageId);
         if (image == null) {
-            throw new RuntimeException("이미지를 찾을 수 없습니다.");
+            throw new IllegalArgumentException("이미지를 찾을 수 없습니다.");
         }
 
         // 2. 해당 관광지의 모든 이미지 대표 여부를 N으로 변경
@@ -193,23 +225,14 @@ public class SpotImageService {
      * 관광지의 모든 이미지를 삭제합니다.
      * 
      * @param spotId 관광지 ID
-     * @throws Exception 파일 삭제 또는 DB 삭제 중 오류 발생 시
      */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteSpotImagesBySpotId(Long spotId) throws Exception {
-        // 기존 이미지 정보 조회
-        List<SpotImageDto> existingImages = spotImageMapper.findImagesBySpotId(spotId);
-
-        // 물리적 파일 삭제
-        for (SpotImageDto image : existingImages) {
-            if (image.getImgName() != null) {
-                String filePath = spotImgLocation + File.separator + image.getImgName();
-                fileService.deleteFile(filePath);
-            }
-        }
-
-        // 데이터베이스에서 삭제
+    @Transactional
+    public void deleteSpotImagesBySpotId(Long spotId) {
+        List<String> imageUrls = spotImageMapper.findImagesBySpotId(spotId).stream()
+                .map(SpotImageDto::getImageUrl)
+                .toList();
         spotImageMapper.deleteImagesBySpotId(spotId);
+        deleteUnusedFiles(imageUrls);
     }
 
     /**

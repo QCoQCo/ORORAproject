@@ -95,7 +95,7 @@
                                 </p>
                             </div>
                             <a
-                                th:href="@{/pages/detailed/detailed(id=${randId})}"
+                                th:href="${randId} != null ? @{/pages/detailed/detailed(id=${randId})} : @{/pages/search-place/place}"
                                 class="card-link"
                             ></a>
                         </div>

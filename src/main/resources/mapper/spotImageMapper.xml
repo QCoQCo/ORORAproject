@@ -59,6 +59,13 @@
         WHERE id = #{id}
     </select>
 
+    <!-- 같은 URL로 등록된 관광지 이미지 수 (파일을 지워도 되는지 확인) -->
+    <select id="countImagesByUrl" resultType="int" parameterType="String">
+        SELECT COUNT(*)
+        FROM tourist_spot_images
+        WHERE image_url = #{imageUrl}
+    </select>
+
     <!-- 관광지의 모든 이미지 대표 여부 초기화 -->
     <update id="resetRepImages" parameterType="Long">
         UPDATE tourist_spot_images

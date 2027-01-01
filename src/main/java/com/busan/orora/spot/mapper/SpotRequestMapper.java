@@ -33,6 +33,12 @@ public interface SpotRequestMapper {
     // 관광지 추가 신청 승인 시 생성된 관광지 ID 연결
     void updateRequestTouristSpotId(@Param("id") Long id, @Param("touristSpotId") Long touristSpotId);
     
+    // 사용자별 대기 중인 신청 수
+    int countPendingByUserId(@Param("userId") Long userId);
+
+    // 신청 이미지 정보 비우기 (거부되어 파일을 삭제할 때)
+    void clearRequestImages(@Param("id") Long id);
+
     // 신청 삭제
     void deleteRequest(@Param("id") Long id);
 }

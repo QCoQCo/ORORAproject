@@ -251,6 +251,22 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 사용자별 대기 중인 신청 수 -->
+    <select id="countPendingByUserId" resultType="int" parameterType="Long">
+        SELECT COUNT(*)
+        FROM spot_requests
+        WHERE user_id = #{userId} AND status = 'pending'
+    </select>
+
+    <!-- 신청 이미지 정보 비우기 -->
+    <update id="clearRequestImages" parameterType="Long">
+        UPDATE spot_requests
+        SET image_url = NULL,
+            img_name = NULL,
+            ori_img_name = NULL
+        WHERE id = #{id}
+    </update>
+
     <!-- 신청 삭제 -->
     <delete id="deleteRequest" parameterType="Long">
         DELETE FROM spot_requests

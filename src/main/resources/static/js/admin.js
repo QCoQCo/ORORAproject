@@ -553,8 +553,8 @@ function createTouristSpotCard(spot, regionKey, spotId, regionName) {
     // 카테고리 활성 상태 확인
     const isActive = isCategoryActive(category);
 
-    if (!isActive) {
-        // 비활성화된 카테고리인 경우 비활성화 스타일 적용
+    if (!isActive || spot.isActive === false) {
+        // 비활성화된 관광지나 카테고리인 경우 비활성화 스타일 적용
         card.className = 'tourist-spot-card inactive-category';
         card.style.opacity = '0.7';
         card.style.cursor = 'pointer'; // ADMIN이므로 클릭 가능
@@ -575,9 +575,12 @@ function createTouristSpotCard(spot, regionKey, spotId, regionName) {
             .join(' ');
     }
 
-    const inactiveBadge = !isActive
-        ? '<span class="inactive-badge">비활성화된 카테고리</span>'
-        : '';
+    let inactiveBadge = '';
+    if (spot.isActive === false) {
+        inactiveBadge = '<span class="inactive-badge">비활성 관광지</span>';
+    } else if (!isActive) {
+        inactiveBadge = '<span class="inactive-badge">비활성화된 카테고리</span>';
+    }
 
     card.innerHTML = `
         <h3>${escapeHtml(spot.title)} ${inactiveBadge}</h3>
@@ -710,8 +713,9 @@ function updateSpotsPagination() {
 // 추가 모달 열기 (수정 모달 재활용)
 function openAddSpotModal() {
     tryOpenModal('edit-modal', (editModal) => {
-        // 추가 모드로 설정
+        // 추가 모드로 설정 (닫았던 신청 승인 모달의 신청이 함께 승인되지 않도록 초기화)
         isAddMode = true;
+        currentSpotRequestId = null;
         currentEditRegion = null;
         currentEditIndex = null;
 
@@ -735,6 +739,7 @@ function openAddSpotModal() {
         if (descriptionTextarea) descriptionTextarea.value = '';
         if (hashtagsInput) hashtagsInput.value = '';
         if (linkInput) linkInput.value = '#';
+        document.getElementById('edit-spot-active').value = 'true';
 
         // 이미지 섹션 초기화 (추가 모드에서는 기존 이미지 없음)
         const imageList = document.getElementById('edit-spot-images');
@@ -818,6 +823,7 @@ function openEditModal(regionKey, spotId) {
                 .join(', ');
         }
         if (linkInput) linkInput.value = spot.link || spot.linkUrl || '#';
+        document.getElementById('edit-spot-active').value = String(spot.isActive !== false);
 
         // 새 이미지 미리보기 초기화
         const selectedFilesPreview = document.getElementById('selected-files-preview');
@@ -1012,6 +1018,7 @@ async function handleEditTouristSpot(event) {
         latitude: latitude,
         longitude: longitude,
         address: address,
+        isActive: document.getElementById('edit-spot-active').value === 'true',
     };
 
     try {
@@ -2544,7 +2551,7 @@ function displaySpotRequests() {
                     imageCount > 1
                         ? `<span style="position: absolute; top: 2px; right: 2px; background: #007bff; color: white; padding: 1px 5px; border-radius: 10px; font-size: 0.7rem;">${imageCount}</span>`
                         : '';
-                imagePreview = `<div style="position: relative; display: inline-block;"><img src="${firstImageUrl}" alt="신청 사진" style="max-width: 100px; max-height: 100px; cursor: pointer; border-radius: 4px; border: 1px solid #ddd;" onclick="openImageModal('${firstImageUrl}')">${countBadge}</div>`;
+                imagePreview = `<div style="position: relative; display: inline-block;"><img src="${firstImageUrl}" alt="신청 사진" onerror="this.style.display='none'" style="max-width: 100px; max-height: 100px; cursor: pointer; border-radius: 4px; border: 1px solid #ddd;" onclick="openImageModal('${firstImageUrl}')">${countBadge}</div>`;
             }
 
             // 신청 유형에 따른 버튼 생성
@@ -2699,7 +2706,8 @@ function changeRequestPage(page) {
 
 // 사진/관광지 추가 신청 승인
 async function approveSpotRequest(requestId, payload) {
-    if (!confirm('이 신청을 승인하시겠습니까?')) {
+    // 승인 모달에서는 관광지를 만든 뒤 호출하므로 다시 묻지 않음 (취소하면 관광지만 남게 됨)
+    if (!payload && !confirm('이 신청을 승인하시겠습니까?')) {
         return;
     }
 
@@ -2895,6 +2903,7 @@ function openSpotRequestApprovalModal(requestId) {
         if (titleInput) titleInput.value = request.spotName || '';
         if (descriptionTextarea) descriptionTextarea.value = request.description || '';
         if (linkInput) linkInput.value = request.linkUrl || '#';
+        document.getElementById('edit-spot-active').value = 'true';
         if (hashtagsInput) hashtagsInput.value = request.hashtags || '';
 
         // 지역 선택 (신청에 지역 정보가 있으면 설정)
@@ -3008,11 +3017,17 @@ async function deleteSpotRequest(requestId) {
     }
 
     try {
-        await fetch(`/api/admin/spot-requests/${requestId}`, {
+        const response = await fetch(`/api/admin/spot-requests/${requestId}`, {
             method: 'DELETE',
         });
+        const data = await response.json();
+        if (!data.success) {
+            throw new Error(data.message);
+        }
     } catch (error) {
-        console.error('API 호출 실패 (무시됨):', error);
+        console.error('신청 삭제 실패:', error);
+        showNotification('신청 기록을 삭제하지 못했습니다.', 'error');
+        return;
     }
 
     // 프론트엔드에서 목록에서 제거

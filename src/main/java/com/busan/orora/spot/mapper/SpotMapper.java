@@ -11,6 +11,13 @@ public interface SpotMapper {
     void updateSpot(SpotDto spotDto);
     void deleteSpot(@Param("id") Long id);
     List<SpotDto> findAllSpots();
+
+    // 비활성 관광지를 포함한 전체 조회 (관리자용)
+    List<SpotDto> findAllSpotsIncludingInactive();
+
+    // 일반 사용자가 볼 수 있는 관광지 중 하나를 무작위로 조회
+    Long findRandomActiveSpotId();
+
     List<SpotDto> findSpotsByRegion(@Param("regionId") Long regionId);
     SpotDto findSpotById(@Param("id") Long id);
     

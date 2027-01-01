@@ -52,8 +52,8 @@
 
     <!-- 해시태그 추가 -->
     <insert id="insertHashtag" parameterType="com.busan.orora.hashtag.dto.HashtagDto" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO hashtags (name, created_at)
-        VALUES (#{name}, #{createdAt})
+        INSERT INTO hashtags (name)
+        VALUES (#{name})
     </insert>
 
     <!-- 관광지-해시태그 연결 추가 -->
