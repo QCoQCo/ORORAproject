@@ -128,17 +128,6 @@ public class PageController {
         return "pages/tip/tip";
     }
 
-    // List example pages
-    @GetMapping("/pages/search-place/list-simple")
-    public String listSimple() {
-        return "pages/search-place/list-simple";
-    }
-
-    @GetMapping("/pages/search-place/list-test")
-    public String listTest() {
-        return "pages/search-place/list-test";
-    }
-
     // Detailed pages
     @GetMapping("/pages/detailed/detailed")
     public String detailed(@RequestParam("id") String id, Model model) {

@@ -2,11 +2,13 @@ package com.busan.orora.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.io.File;
+import java.time.Duration;
 
 /**
  * Web MVC 설정 클래스
@@ -14,6 +16,9 @@ import java.io.File;
  */
 @Configuration
 public class WebMvcConfig implements WebMvcConfigurer {
+
+	/** 이미지 캐시 기간: 1일 (설정하지 않으면 Spring Security 기본값인 no-store로 전송됨) */
+	private static final CacheControl IMAGE_CACHE = CacheControl.maxAge(Duration.ofDays(1));
 
 	@Value("${file.upload.spotImgLocation}")
 	private String spotImgLocation;
@@ -64,22 +69,26 @@ public class WebMvcConfig implements WebMvcConfigurer {
 		registry.addResourceHandler("/images/upload/spots/**")
 				.addResourceLocations(
 						"file:" + newSpotImgLocation + "/",
-						"file:" + legacySpotPath + "/");
+						"file:" + legacySpotPath + "/")
+				.setCacheControl(IMAGE_CACHE);
 
 		// 사용자 프로필 이미지 서빙 (새 경로 우선, 기존 경로 폴백)
 		registry.addResourceHandler("/images/upload/profiles/**")
 				.addResourceLocations(
 						"file:" + newProfileImgLocation + "/",
-						"file:" + legacyProfilePath + "/");
+						"file:" + legacyProfilePath + "/")
+				.setCacheControl(IMAGE_CACHE);
 
 		// 리뷰 이미지 서빙 (새 경로 우선, 기존 경로 폴백)
 		registry.addResourceHandler("/images/upload/reviews/**")
 				.addResourceLocations(
 						"file:" + newReviewImgLocation + "/",
-						"file:" + legacyReviewPath + "/");
+						"file:" + legacyReviewPath + "/")
+				.setCacheControl(IMAGE_CACHE);
 
 		// 정적 리소스 이미지 (기존 static/images 폴더)
 		registry.addResourceHandler("/images/**")
-				.addResourceLocations("classpath:/static/images/");
+				.addResourceLocations("classpath:/static/images/")
+				.setCacheControl(IMAGE_CACHE);
 	}
 }

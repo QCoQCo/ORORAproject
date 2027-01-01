@@ -7,7 +7,6 @@ import com.busan.orora.hashtag.service.HashtagService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -25,15 +24,6 @@ public class HashtagController {
 
     @Autowired
     private CommonCodeService commonCodeService;
-
-    // 화면
-    @GetMapping("/tourist-spots")
-    public String getTagPage(Model model) {
-        // SPOT_CATEGORY 공통코드 목록을 모델에 추가
-        List<CommonCodeDto> categories = commonCodeService.getCodesByGroupCode("SPOT_CATEGORY");
-        model.addAttribute("categories", categories);
-        return "pages/search-place/tag";
-    }
 
     // 데이터 전송 (태그 검색용 별도 엔드포인트)
     @GetMapping("/api/tag-spots")

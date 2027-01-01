@@ -10,7 +10,7 @@ spring:
 
     datasource:
         driver-class-name: net.sf.log4jdbc.sql.jdbcapi.DriverSpy
-        url: jdbc:log4jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
+        url: jdbc:log4jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&sslMode=REQUIRED
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
         # url: jdbc:log4jdbc:mysql://localhost:3307/orora?serverTimezone=UTC&useUnicode=true&characterEncoding=utf-8&allowPublicKeyRetrieval=true&useSSL=false
@@ -23,6 +23,13 @@ spring:
             idle-timeout: 600000
             max-lifetime: 1800000
             # connection-test-query 미설정 시 JDBC4 isValid()를 사용 (원격 DB에서 SELECT 1 왕복 비용 절약)
+
+    web:
+        resources:
+            cache:
+                # JS·CSS는 브라우저에 저장하되 매번 변경 여부를 확인 (배포 직후 이전 파일이 쓰이지 않게 함). 이미지는 WebMvcConfig에서 설정
+                cachecontrol:
+                    no-cache: true
 
     servlet:
         multipart:

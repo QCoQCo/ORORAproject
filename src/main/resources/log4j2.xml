@@ -55,7 +55,7 @@
         </Logger>
 
         <!-- 애플리케이션 로그 -->
-        <Logger name="com.macademy.shop" level="INFO" additivity="false">
+        <Logger name="com.busan.orora" level="INFO" additivity="false">
             <AppenderRef ref="Console"/>
         </Logger>
 

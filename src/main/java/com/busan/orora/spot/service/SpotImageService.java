@@ -144,44 +144,6 @@ public class SpotImageService {
     }
 
     /**
-     * 특정 이미지를 업데이트합니다.
-     * 
-     * @param imageId 이미지 ID
-     * @param spotImageDto 이미지 메타데이터 DTO
-     * @param spotImgFile 업로드된 새 이미지 파일 (null이면 파일 업데이트 안 함)
-     * @throws Exception 파일 저장 또는 DB 저장 중 오류 발생 시
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void updateSpotImage(Long imageId, SpotImageDto spotImageDto, MultipartFile spotImgFile) throws Exception {
-        if (spotImgFile != null && !spotImgFile.isEmpty()) {
-            // 기존 이미지 정보 조회
-            List<SpotImageDto> existingImages = spotImageMapper.findImagesBySpotId(spotImageDto.getTouristSpotId());
-            SpotImageDto existingImage = existingImages.stream()
-                    .filter(img -> img.getId().equals(imageId))
-                    .findFirst()
-                    .orElse(null);
-
-            // 기존 파일 삭제
-            if (existingImage != null && existingImage.getImgName() != null) {
-                String filePath = spotImgLocation + File.separator + existingImage.getImgName();
-                fileService.deleteFile(filePath);
-            }
-
-            // 새 파일 업로드
-            String oriImgName = spotImgFile.getOriginalFilename();
-            String imgName = fileService.uploadFile(spotImgLocation, oriImgName, spotImgFile.getBytes());
-            String imgUrl = "/images/upload/spots/" + imgName;
-
-            spotImageDto.setImgName(imgName);
-            spotImageDto.setOriImgName(oriImgName);
-            spotImageDto.setImageUrl(imgUrl);
-        }
-
-        // 데이터베이스 업데이트는 Mapper에 updateImage 메서드가 필요합니다
-        // 현재는 insertImage만 있으므로, 필요시 추가 구현 필요
-    }
-
-    /**
      * 특정 이미지를 삭제합니다. 대표 이미지를 삭제하면 남은 이미지 중 가장 먼저 등록한 것이 대표가 됩니다.
      * 
      * @param imageId 이미지 ID

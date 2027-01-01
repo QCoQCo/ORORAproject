@@ -21,12 +21,12 @@ jobs:
                   java-version: '17'
                   distribution: 'corretto'
 
-            # 3. Spring Boot 빌드 (테스트 코드는 건너뛰고 빠르게 빌드합니다)
+            # 3. 테스트 실행 (실패하면 배포하지 않음. 실행 파일은 5번의 Dockerfile에서 빌드)
             - name: Grant execute permission for gradlew
               run: chmod +x gradlew
 
-            - name: Build with Gradle
-              run: ./gradlew clean build -x test
+            - name: Run tests
+              run: ./gradlew test
 
             # 4. 아까 등록한 Secret을 이용해 Docker Hub 로그인
             - name: Log in to Docker Hub
@@ -52,7 +52,7 @@ jobs:
                   key: ${{ secrets.EC2_SSH_KEY }}
                   script: |
                       # 6-1. Docker Hub에서 방금 올린 최신 이미지 다운로드
-                      sudo docker pull ${{ secrets.DOCKER_USERNAME }}/orora_project:latest
+                      sudo docker pull ${{ secrets.DOCKER_USERNAME }}/orora_project:latest || exit 1
 
                       # 6-2. 기존에 돌고 있던 컨테이너가 있다면 중지 및 삭제 (에러나도 무시)
                       sudo docker stop orora_project || true
@@ -64,6 +64,7 @@ jobs:
                       # 6-4. 새 컨테이너 실행 (환경변수 주입 및 업로드 폴더 영구 보존용 볼륨 마운트)
                       sudo docker run -d \
                         --name orora_project \
+                        --restart unless-stopped \
                         -p 80:8080 \
                         -v ~/orora_upload:/app/upload \
                         -e TZ=Asia/Seoul \
@@ -82,3 +83,14 @@ jobs:
                         -e MAIL_USERNAME="${{ secrets.MAIL_USERNAME }}" \
                         -e MAIL_PASSWORD="${{ secrets.MAIL_PASSWORD }}" \
                         ${{ secrets.DOCKER_USERNAME }}/orora_project:latest
+
+                      # 6-5. 새 앱이 응답할 때까지 확인 (최대 5분, 응답하지 않으면 배포 실패로 표시)
+                      for i in $(seq 60); do
+                        if curl -fsS -o /dev/null --max-time 5 http://localhost/; then
+                          echo "배포 확인 완료"
+                          exit 0
+                        fi
+                        sleep 5
+                      done
+                      echo "새 앱이 응답하지 않습니다. 서버에서 'sudo docker logs orora_project'로 확인하세요."
+                      exit 1

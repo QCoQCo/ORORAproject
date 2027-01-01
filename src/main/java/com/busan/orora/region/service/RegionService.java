@@ -37,6 +37,9 @@ public class RegionService {
     }
 
     public List<SearchSpotsByRegionDto> searchSpotsByRegionIds(List<Long> regionIds) {
+        if (regionIds.isEmpty()) {
+            return List.of(); // 빈 목록이면 SQL의 IN ()이 오류가 됨
+        }
         List<SearchSpotsByRegionDto> spots = regionMapper.searchSpotsByRegionIds(regionIds);
         return enrichWithCategoryActiveStatus(spots);
     }

@@ -28,11 +28,14 @@ public class SearchService {
 
         String searchKeyword = keyword.trim();
         
+        // %, _, \가 LIKE 와일드카드로 동작하지 않고 글자 그대로 검색되게 함
+        String likeKeyword = searchKeyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+
         // 각 카테고리별 검색
-        List<SearchResultDto> spots = searchMapper.searchSpots(searchKeyword);
-        List<SearchResultDto> reviews = searchMapper.searchReviews(searchKeyword);
-        List<SearchResultDto> hashtags = searchMapper.searchHashtags(searchKeyword);
-        List<SearchResultDto> comments = searchMapper.searchComments(searchKeyword);
+        List<SearchResultDto> spots = searchMapper.searchSpots(likeKeyword);
+        List<SearchResultDto> reviews = searchMapper.searchReviews(likeKeyword);
+        List<SearchResultDto> hashtags = searchMapper.searchHashtags(likeKeyword);
+        List<SearchResultDto> comments = searchMapper.searchComments(likeKeyword);
         
         int totalCount = spots.size() + reviews.size() + hashtags.size() + comments.size();
         

@@ -41,8 +41,6 @@ graph TD
     G --> G1[관광지 상세 /pages/detailed/detailed?id=spotId]
     
     H --> H1[관리자 페이지 /pages/admin/management]
-    H --> H2[리스트 예시 /pages/search-place/list-simple]
-    H --> H3[리스트 예시2 /pages/search-place/list-test]
     
     style A fill:#e1f5ff
     style B fill:#fff4e1
@@ -119,12 +117,8 @@ ORORA (arataBUSAN)
 │   └── /pages/detailed/detailed?id={spotId}
 │
 └── ⚙️ 관리자 메뉴 (관리자 전용)
-    ├── 관리자 페이지
-    │   └── /pages/admin/management
-    │
-    └── 개발/테스트 페이지
-        ├── /pages/search-place/list-simple (리스트 예시)
-        └── /pages/search-place/list-test (리스트 예시2)
+    └── 관리자 페이지
+        └── /pages/admin/management
 ```
 
 ---
@@ -162,10 +156,7 @@ ORORA (arataBUSAN)
 
 #### 1.5 관리자 (관리자 전용, 기본 숨김)
 - **메인 메뉴**: `/pages/admin/management`
-- **서브 메뉴**:
-  - 관리자 (`/pages/admin/management`)
-  - 리스트 예시 (`/pages/search-place/list-simple`)
-  - 리스트 예시2 (`/pages/search-place/list-test`)
+- 서브 메뉴 없음
 
 ### 2. 사용자 인증 메뉴
 
