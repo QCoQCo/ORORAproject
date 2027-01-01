@@ -125,6 +125,7 @@
         LEFT JOIN tourist_spots ts ON r.tourist_spot_id = ts.id
         LEFT JOIN users u ON rc.user_id = u.id
         WHERE rc.is_approved = TRUE
+          AND r.is_approved = TRUE
           AND rc.content LIKE CONCAT('%', #{keyword}, '%')
         ORDER BY rc.created_at DESC
         LIMIT 20

@@ -165,6 +165,7 @@ mysql -u <계정> -p orora < db/phase3_tourist_spot_images.sql
 mysql -u <계정> -p orora < db/phase3_tourist_spot_hashtags.sql
 mysql -u <계정> -p orora < db/phase3_reviews.sql
 mysql -u <계정> -p orora < db/spot_request_image_migration.sql # 11. 관광지 추가 신청 이미지 컬럼 길이
+mysql -u <계정> -p orora < db/user_account_migration.sql      # 12. 소셜 계정 연결, 기간 정지, 신고 상태 통일
 ```
 
 > `sample_data.sql`의 샘플 계정(admin, user001, vipuser, busan_lover)으로 로그인할 수 있습니다. 비밀번호는 `sample_data.sql`의 사용자 데이터 주석에 있습니다.
@@ -917,6 +918,7 @@ private SpotImageService spotImageService;
 - `db/common_code_schema.sql`: 공통코드 스키마
 - `db/add_login_type_migration.sql`: `users.login_type_code` 컬럼 추가
 - `db/spot_request_image_migration.sql`: 관광지 추가 신청 이미지 컬럼 길이 늘리기
+- `db/user_account_migration.sql`: 소셜 계정 연결(`kakao_id`, `google_id`), 기간 정지(`suspended_until`) 컬럼 추가, 신고 반려 상태 통일
 
 ### 데이터 파일
 

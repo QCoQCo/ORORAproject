@@ -26,6 +26,7 @@ CREATE TABLE users (
 주의: 프로필 이미지는 user_profile_images 테이블에 별도로 저장됩니다.
 */
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -45,6 +46,9 @@ public class UserDto {
     private String loginTypeCode; // 로그인 타입 코드 (LOGIN_TYPE 그룹 참조: NOR, KAK, GOO)
     private String roleCode;
     private String statusCode;
+    // DB 시각은 UTC이므로 시간대(Z)를 붙여 보냄 (없으면 화면에서 한국 시간으로 잘못 해석됨)
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    private LocalDateTime suspendedUntil; // 기간 정지가 끝나는 시각 (관리자 사용자 목록에서만 조회)
     private String profileImage; // deprecated: user_profile_images 테이블 사용 권장
     private String phoneNumber;
     private String address;

@@ -65,13 +65,13 @@ public interface ReviewMapper {
             @Param("reason") String reason);
 
     // 리뷰 신고 상태 업데이트
-    void updateReviewReportStatus(@Param("reportId") Long reportId, @Param("statusCode") String statusCode);
+    int updateReviewReportStatus(@Param("reportId") Long reportId, @Param("statusCode") String statusCode);
 
     // 리뷰 신고 삭제
     void deleteReviewReport(@Param("reportId") Long reportId);
 
     // 댓글 신고 상태 업데이트
-    void updateCommentReportStatus(@Param("reportId") Long reportId, @Param("statusCode") String statusCode);
+    int updateCommentReportStatus(@Param("reportId") Long reportId, @Param("statusCode") String statusCode);
 
     // 댓글 신고 삭제
     void deleteCommentReport(@Param("reportId") Long reportId);
@@ -98,9 +98,15 @@ public interface ReviewMapper {
     // 사용자별 댓글 조회 (리뷰 및 관광지 정보 포함)
     List<Map<String, Object>> findCommentsByUserId(@Param("userId") Long userId);
 
-    // 리뷰 신고 ID로 reviewId 조회
-    Long findReviewIdByReportId(@Param("reportId") Long reportId);
+    // 신고된 리뷰의 ID(contentId)와 작성자(userId) 조회
+    Map<String, Object> findReviewReportTarget(@Param("reportId") Long reportId);
 
-    // 댓글 신고 ID로 commentId 조회
-    Long findCommentIdByReportId(@Param("reportId") Long reportId);
+    // 신고된 댓글의 ID(contentId)와 작성자(userId) 조회
+    Map<String, Object> findCommentReportTarget(@Param("reportId") Long reportId);
+
+    // 리뷰 숨김 (신고 처리)
+    void hideReview(@Param("id") Long id);
+
+    // 댓글 숨김 (신고 처리)
+    void hideComment(@Param("id") Long id);
 }

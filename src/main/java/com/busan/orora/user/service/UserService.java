@@ -5,6 +5,7 @@ import com.busan.orora.common.exception.AccountRestrictedException;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.busan.orora.user.mapper.UserMapper;
 import com.busan.orora.user.mapper.UserProfileImageMapper;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import com.busan.orora.user.dto.UserDto;
 import com.busan.orora.user.dto.UserProfileImageDto;
@@ -372,8 +373,10 @@ public class UserService {
 
     /**
      * 소셜 로그인 사용자를 생성하거나 업데이트합니다.
+     * 제공자 ID로 연결된 계정을 먼저 찾고, 없을 때만 이메일이 같은 계정에 연결합니다.
+     * (한 번 연결되면 프로필에서 이메일을 바꿔도 같은 계정으로 로그인됨)
      * 
-     * @param email        이메일
+     * @param email        제공자가 인증한 이메일 (없으면 제공자 ID 기반의 임시 이메일)
      * @param username     사용자명
      * @param loginTypeCode 로그인 타입 코드 (KAK, GOO)
      * @param providerUserId 소셜 제공자 유저 ID (카카오 id / 구글 sub)
@@ -386,87 +389,84 @@ public class UserService {
             throw new UserFacingException("소셜 로그인 시 이메일 정보가 필요합니다. (로그인 타입: " + loginTypeCode + ")");
         }
 
-        // 정지·비활성화된 계정은 소셜 로그인으로도 로그인할 수 없음
-        // (findByEmail은 ACTIVE 계정만 찾으므로, 확인하지 않으면 같은 이메일로 새 계정을 만들려다 실패함)
-        assertNotRestricted(email);
+        UserDto user = userMapper.findBySocialId(loginTypeCode, providerUserId);
+        if (user == null) {
+            user = findUserToLink(email, loginTypeCode, providerUserId);
+        }
 
-        UserDto existingUser = userMapper.findByEmail(email);
-        
-        // 일반 로그인과 같은 기준으로, 비활성화된 권한의 계정은 로그인할 수 없음
-        if (!isRoleActive(existingUser != null ? existingUser.getRoleCode() : "MEMBER")) {
+        // 정지·비활성화된 계정과 비활성화된 권한의 계정은 소셜 로그인으로도 로그인할 수 없음
+        if ((user != null && !"ACTIVE".equals(user.getStatusCode()))
+                || !isRoleActive(user != null ? user.getRoleCode() : "MEMBER")) {
             throw new AccountRestrictedException();
         }
 
-        if (existingUser != null) {
-            // 기존 사용자가 있는 경우, 로그인 타입은 최신 값으로 업데이트
-            // 닉네임(username)은 "사용자가 직접 수정할 수 있는 값"으로 취급하고,
-            // 소셜 제공자 값으로 덮어쓰지 않도록 한다. (사용자 커스텀 닉네임 유지)
-            boolean shouldUpdate = false;
-            if (existingUser.getLoginTypeCode() == null || !existingUser.getLoginTypeCode().equals(loginTypeCode)) {
-                existingUser.setLoginTypeCode(loginTypeCode);
-                shouldUpdate = true;
-            }
-            // username은 기존 값이 없을 때만 채움
-            if ((existingUser.getUsername() == null || existingUser.getUsername().trim().isEmpty())
-                    && username != null && !username.trim().isEmpty()) {
-                existingUser.setUsername(username);
-                shouldUpdate = true;
-            }
-            if (shouldUpdate) {
-                userMapper.updateUser(existingUser);
-            }
-            // 마지막 로그인 시간 업데이트
-            existingUser.setLastLogin(LocalDateTime.now());
-            userMapper.updateLastLogin(existingUser.getId(), existingUser.getLastLogin());
-            return existingUser;
+        if (user == null) {
+            user = new UserDto();
+            // 다른 소셜 계정과 연결된 계정이 이 이메일을 쓰고 있으면 임시 이메일로 별도 계정을 만듦
+            user.setEmail(userMapper.countByEmail(email) == 0 ? email : temporaryEmail(loginTypeCode, providerUserId));
+            user.setUsername(username);
+            user.setLoginId("SOCIAL_" + loginTypeCode + "_" + System.currentTimeMillis()); // 임시 로그인 ID
+            user.setPasswordHash(""); // 소셜 로그인은 비밀번호 없음
+            user.setLoginTypeCode(loginTypeCode);
+            user.setRoleCode("MEMBER");
+            user.setStatusCode("ACTIVE");
+            user.setJoinDate(LocalDateTime.now());
+            userMapper.insertUser(user);
         } else {
-            // (카카오) 예전에는 이메일 권한이 없어서 "kakao_{id}@kakao.local" 임시 이메일로 계정이 만들어졌을 수 있음.
-            // 이제 실제 이메일을 받을 수 있게 되었을 때, 같은 사용자로 연결되도록 임시 이메일 계정을 찾아 email을 갱신한다.
-            if ("KAK".equalsIgnoreCase(loginTypeCode) && providerUserId != null && !providerUserId.trim().isEmpty()) {
-                String legacyTempEmail = "kakao_" + providerUserId.trim() + "@kakao.local";
-                assertNotRestricted(legacyTempEmail);
-                UserDto legacyUser = userMapper.findByEmail(legacyTempEmail);
-                if (legacyUser != null) {
-                    legacyUser.setEmail(email);
-                    // username은 기존 값이 없을 때만 채움
-                    if ((legacyUser.getUsername() == null || legacyUser.getUsername().trim().isEmpty())
-                            && username != null && !username.trim().isEmpty()) {
-                        legacyUser.setUsername(username);
-                    }
-                    legacyUser.setLoginTypeCode(loginTypeCode);
-                    userMapper.updateUser(legacyUser);
-                    legacyUser.setLastLogin(LocalDateTime.now());
-                    userMapper.updateLastLogin(legacyUser.getId(), legacyUser.getLastLogin());
-                    return legacyUser;
-                }
+            // 닉네임(username)은 "사용자가 직접 수정할 수 있는 값"으로 취급하고,
+            // 소셜 제공자 값으로 덮어쓰지 않도록 기존 값이 없을 때만 채움
+            user.setLoginTypeCode(loginTypeCode);
+            if ((user.getUsername() == null || user.getUsername().trim().isEmpty())
+                    && username != null && !username.trim().isEmpty()) {
+                user.setUsername(username);
             }
-
-            // 새 사용자 생성
-            UserDto newUser = new UserDto();
-            newUser.setEmail(email);
-            newUser.setUsername(username);
-            newUser.setLoginId("SOCIAL_" + loginTypeCode + "_" + System.currentTimeMillis()); // 임시 로그인 ID
-            newUser.setPasswordHash(""); // 소셜 로그인은 비밀번호 없음
-            newUser.setLoginTypeCode(loginTypeCode);
-            newUser.setRoleCode("MEMBER");
-            newUser.setStatusCode("ACTIVE");
-            newUser.setJoinDate(LocalDateTime.now());
-            newUser.setLastLogin(LocalDateTime.now());
-            
-            userMapper.insertUser(newUser);
-            return newUser;
+            userMapper.updateUser(user);
         }
+
+        userMapper.updateSocialId(user.getId(), loginTypeCode, providerUserId);
+        user.setLastLogin(LocalDateTime.now());
+        userMapper.updateLastLogin(user.getId(), user.getLastLogin());
+        return user;
     }
 
     /**
-     * 해당 이메일의 계정이 정지·비활성화 상태이면 예외를 던집니다.
-     *
-     * @throws IllegalStateException 이용이 제한된 계정인 경우
+     * 아직 이 제공자와 연결되지 않은 계정 중에서 연결할 계정을 찾습니다.
+     * 이메일이 같은 계정이 없으면, 예전에 이메일 권한이 없어 임시 이메일로 만들어진 계정을 찾아 이메일을 갱신합니다.
      */
-    private void assertNotRestricted(String email) {
-        String statusCode = userMapper.findStatusByEmail(email);
-        if (statusCode != null && !"ACTIVE".equals(statusCode)) {
-            throw new AccountRestrictedException();
+    private UserDto findUserToLink(String email, String loginTypeCode, String providerUserId) {
+        UserDto user = userMapper.findByEmailWithoutSocialId(email, loginTypeCode);
+        if (user == null) {
+            user = userMapper.findByEmailWithoutSocialId(temporaryEmail(loginTypeCode, providerUserId), loginTypeCode);
+            if (user != null && userMapper.countByEmail(email) == 0) {
+                user.setEmail(email);
+            }
         }
+        return user;
+    }
+
+    /** 이메일을 받지 못했을 때 쓰는 제공자 ID 기반의 임시 이메일 (CustomOAuth2UserService.getEmail과 같은 형식) */
+    private String temporaryEmail(String loginTypeCode, String providerUserId) {
+        return "KAK".equals(loginTypeCode)
+                ? "kakao_" + providerUserId + "@kakao.local"
+                : "google_" + providerUserId + "@google.local";
+    }
+
+    /**
+     * 신고 처리로 계정을 정지합니다.
+     *
+     * @param days    정지 일수 (null이면 무기한)
+     * @param adminId 처리하는 관리자 ID
+     */
+    public void suspendUser(Long userId, Integer days, Long adminId) {
+        if (userId.equals(adminId)) {
+            throw new UserFacingException("본인 계정은 정지할 수 없습니다.");
+        }
+        userMapper.suspendUser(userId, days);
+    }
+
+    /** 정지 기간이 끝난 계정을 1분마다 해제 */
+    @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
+    public void releaseExpiredSuspensions() {
+        userMapper.releaseExpiredSuspensions();
     }
 }

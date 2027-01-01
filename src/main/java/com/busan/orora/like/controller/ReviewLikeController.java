@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.like.service.ReviewLikeService;
 
@@ -63,7 +64,15 @@ public class ReviewLikeController {
             return ResponseEntity.status(401).body(error);
         }
 
-        boolean liked = reviewLikeService.toggleReviewLike(userId, reviewId);
+        boolean liked;
+        try {
+            liked = reviewLikeService.toggleReviewLike(userId, reviewId);
+        } catch (UserFacingException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.ok(error);
+        }
         int likeCount = reviewLikeService.countReviewLikesByReviewId(reviewId);
 
         Map<String, Object> response = new HashMap<>();

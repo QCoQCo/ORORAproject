@@ -18,8 +18,12 @@ public interface UserMapper {
     void updateProfileImage(@Param("id") Long id, @Param("profileImage") String profileImage);
     void updateUser(UserDto userDto);
     void updateUserStatus(@Param("id") Long id, @Param("statusCode") String statusCode);
+    void suspendUser(@Param("id") Long id, @Param("days") Integer days);
+    int releaseExpiredSuspensions();
     void deleteUser(@Param("id") Long id);
     void updatePassword(@Param("loginId") String loginId, @Param("passwordHash") String passwordHash);
     UserDto findByEmail(@Param("email") String email);
-    String findStatusByEmail(@Param("email") String email);
+    UserDto findBySocialId(@Param("loginTypeCode") String loginTypeCode, @Param("socialId") String socialId);
+    UserDto findByEmailWithoutSocialId(@Param("email") String email, @Param("loginTypeCode") String loginTypeCode);
+    void updateSocialId(@Param("id") Long id, @Param("loginTypeCode") String loginTypeCode, @Param("socialId") String socialId);
 }

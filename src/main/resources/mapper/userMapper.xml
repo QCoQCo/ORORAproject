@@ -10,6 +10,7 @@
         <result property="loginTypeCode" column="login_type_code"/>
         <result property="roleCode" column="role_code"/>
         <result property="statusCode" column="status_code"/>
+        <result property="suspendedUntil" column="suspended_until"/>
         <result property="profileImage" column="profile_image"/>
         <result property="phoneNumber" column="phone_number"/>
         <result property="address" column="address"/>
@@ -59,7 +60,7 @@
 
     <select id="findAllUsers" resultMap="UserResultMap">
         SELECT 
-            u.id, u.login_id, u.username, u.email, u.login_type_code, u.role_code, u.status_code, 
+            u.id, u.login_id, u.username, u.email, u.login_type_code, u.role_code, u.status_code, u.suspended_until,
             u.phone_number, u.address, u.birth_date, u.gender_code, u.join_date, u.last_login, 
             u.created_at, u.updated_at,
             COALESCE(
@@ -100,6 +101,8 @@
             birth_date = #{birthDate},
             gender_code = #{genderCode},
             role_code = #{roleCode},
+            <!-- 상태가 바뀌면 기간 정지도 함께 해제 (status_code보다 먼저 계산해야 이전 값과 비교됨) -->
+            suspended_until = IF(status_code = #{statusCode}, suspended_until, NULL),
             status_code = #{statusCode},
             updated_at = CURRENT_TIMESTAMP
         WHERE id = #{id}
@@ -108,8 +111,34 @@
     <update id="updateUserStatus">
         UPDATE users
         SET status_code = #{statusCode},
+            suspended_until = NULL,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = #{id}
+    </update>
+
+    <!-- 계정 정지 (days가 없으면 무기한). 이미 더 길게 정지된 계정의 기간은 줄이지 않고, 비활성 계정은 그대로 둠 -->
+    <update id="suspendUser">
+        UPDATE users
+        SET
+            <choose>
+                <when test="days == null">suspended_until = NULL,</when>
+                <otherwise>
+                    suspended_until = IF(status_code = 'SUSPENDED' AND suspended_until IS NULL, NULL,
+                        GREATEST(COALESCE(suspended_until, NOW()), DATE_ADD(NOW(), INTERVAL #{days} DAY))),
+                </otherwise>
+            </choose>
+            status_code = 'SUSPENDED',
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id} AND status_code != 'INACTIVE'
+    </update>
+
+    <!-- 정지 기간이 끝난 계정 해제 -->
+    <update id="releaseExpiredSuspensions">
+        UPDATE users
+        SET status_code = 'ACTIVE',
+            suspended_until = NULL,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE status_code = 'SUSPENDED' AND suspended_until &lt;= NOW()
     </update>
 
     <delete id="deleteUser" parameterType="Long">
@@ -138,11 +167,45 @@
         LIMIT 1
     </select>
 
-    <!-- 상태와 관계없이 이메일로 계정 상태 조회 (정지 계정의 소셜 로그인 차단용) -->
-    <select id="findStatusByEmail" parameterType="String" resultType="String">
-        SELECT status_code
-        FROM users
-        WHERE email = #{email}
-        LIMIT 1
+    <!-- 소셜 제공자별 회원 ID 컬럼 -->
+    <sql id="socialIdColumn">
+        <choose>
+            <when test="loginTypeCode == 'KAK'">kakao_id</when>
+            <otherwise>google_id</otherwise>
+        </choose>
+    </sql>
+
+    <!-- 소셜 제공자 ID로 연결된 계정 조회 (정지 계정도 포함) -->
+    <select id="findBySocialId" resultMap="UserResultMap">
+        SELECT 
+            u.id, u.login_id, u.username, u.email, u.password_hash, u.login_type_code, u.role_code, u.status_code, 
+            u.phone_number, u.address, u.birth_date, u.gender_code, u.join_date, u.last_login, 
+            u.created_at, u.updated_at,
+            COALESCE(
+                (SELECT image_url FROM user_profile_images WHERE user_id = u.id ORDER BY reg_time DESC LIMIT 1),
+                '/images/defaultProfile.png'
+            ) as profile_image
+        FROM users u
+        WHERE <include refid="socialIdColumn"/> = #{socialId}
     </select>
-</mapper>       
+
+    <!-- 이메일이 같고 아직 이 제공자와 연결되지 않은 계정 조회 (정지 계정도 포함) -->
+    <select id="findByEmailWithoutSocialId" resultMap="UserResultMap">
+        SELECT 
+            u.id, u.login_id, u.username, u.email, u.password_hash, u.login_type_code, u.role_code, u.status_code, 
+            u.phone_number, u.address, u.birth_date, u.gender_code, u.join_date, u.last_login, 
+            u.created_at, u.updated_at,
+            COALESCE(
+                (SELECT image_url FROM user_profile_images WHERE user_id = u.id ORDER BY reg_time DESC LIMIT 1),
+                '/images/defaultProfile.png'
+            ) as profile_image
+        FROM users u
+        WHERE u.email = #{email} AND <include refid="socialIdColumn"/> IS NULL
+    </select>
+
+    <update id="updateSocialId">
+        UPDATE users
+        SET <include refid="socialIdColumn"/> = #{socialId}
+        WHERE id = #{id}
+    </update>
+</mapper>

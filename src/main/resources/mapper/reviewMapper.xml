@@ -148,7 +148,7 @@
         ORDER BY rl.created_at DESC
     </select>
 
-    <!-- 리뷰 ID로 조회 -->
+    <!-- 리뷰 ID로 조회 (신고 처리로 숨긴 리뷰는 없는 것으로 처리) -->
     <select id="findReviewById" resultMap="ReviewResultMap" parameterType="Long">
         SELECT 
             id,
@@ -162,6 +162,7 @@
             updated_at
         FROM reviews
         WHERE id = #{id}
+          AND is_approved = TRUE
     </select>
 
     <!-- 리뷰 작성 -->
@@ -266,6 +267,7 @@
             u.login_id as userLoginId,
             COALESCE(upi.image_url, '/images/defaultProfile.png') as userProfileImage
         FROM review_comments rc
+        INNER JOIN reviews r ON rc.review_id = r.id AND r.is_approved = TRUE
         LEFT JOIN users u ON rc.user_id = u.id
         LEFT JOIN user_profile_images upi ON u.id = upi.user_id AND upi.id = (
             SELECT id FROM user_profile_images 
@@ -297,11 +299,14 @@
         WHERE id = #{commentId} AND user_id = #{userId}
     </delete>
 
-    <!-- 댓글 작성자 확인 -->
+    <!-- 댓글 작성자 확인 (댓글이나 리뷰가 숨겨졌으면 없는 것으로 처리) -->
     <select id="findCommentUserId" resultType="Long">
-        SELECT user_id
-        FROM review_comments
-        WHERE id = #{commentId}
+        SELECT rc.user_id
+        FROM review_comments rc
+        INNER JOIN reviews r ON rc.review_id = r.id
+        WHERE rc.id = #{commentId}
+          AND rc.is_approved = TRUE
+          AND r.is_approved = TRUE
     </select>
 
     <!-- 댓글 신고 -->
@@ -342,11 +347,11 @@
         VALUES (#{userId}, #{reviewId}, #{reason}, 'PENDING')
     </insert>
 
-    <!-- 리뷰 신고 상태 업데이트 -->
+    <!-- 리뷰 신고 상태 업데이트 (아직 처리하지 않은 신고만) -->
     <update id="updateReviewReportStatus">
         UPDATE review_reports 
         SET status_code = #{statusCode}, updated_at = NOW()
-        WHERE id = #{reportId}
+        WHERE id = #{reportId} AND status_code IN ('PENDING', 'REVIEWED')
     </update>
 
     <!-- 리뷰 신고 삭제 -->
@@ -354,11 +359,11 @@
         DELETE FROM review_reports WHERE id = #{reportId}
     </delete>
 
-    <!-- 댓글 신고 상태 업데이트 -->
+    <!-- 댓글 신고 상태 업데이트 (아직 처리하지 않은 신고만) -->
     <update id="updateCommentReportStatus">
         UPDATE comment_reports 
         SET status_code = #{statusCode}, updated_at = NOW()
-        WHERE id = #{reportId}
+        WHERE id = #{reportId} AND status_code IN ('PENDING', 'REVIEWED')
     </update>
 
     <!-- 댓글 신고 삭제 -->
@@ -366,19 +371,35 @@
         DELETE FROM comment_reports WHERE id = #{reportId}
     </delete>
 
-    <!-- 리뷰 신고 ID로 reviewId 조회 -->
-    <select id="findReviewIdByReportId" resultType="Long">
-        SELECT review_id 
-        FROM review_reports 
-        WHERE id = #{reportId}
+    <!-- 신고된 리뷰의 ID와 작성자 조회 -->
+    <select id="findReviewReportTarget" resultType="java.util.HashMap">
+        SELECT r.id as contentId, r.user_id as userId
+        FROM review_reports rr
+        INNER JOIN reviews r ON rr.review_id = r.id
+        WHERE rr.id = #{reportId}
     </select>
 
-    <!-- 댓글 신고 ID로 commentId 조회 -->
-    <select id="findCommentIdByReportId" resultType="Long">
-        SELECT comment_id 
-        FROM comment_reports 
-        WHERE id = #{reportId}
+    <!-- 신고된 댓글의 ID와 작성자 조회 -->
+    <select id="findCommentReportTarget" resultType="java.util.HashMap">
+        SELECT rc.id as contentId, rc.user_id as userId
+        FROM comment_reports cr
+        INNER JOIN review_comments rc ON cr.comment_id = rc.id
+        WHERE cr.id = #{reportId}
     </select>
+
+    <!-- 리뷰 숨김 (신고 기록이 함께 삭제되지 않도록 행은 남겨 둠) -->
+    <update id="hideReview">
+        UPDATE reviews
+        SET is_approved = FALSE
+        WHERE id = #{id}
+    </update>
+
+    <!-- 댓글 숨김 -->
+    <update id="hideComment">
+        UPDATE review_comments
+        SET is_approved = FALSE
+        WHERE id = #{id}
+    </update>
 
     <!-- 리뷰 신고 중복 확인 -->
     <select id="findReviewReportByUserAndReview" resultType="Long">

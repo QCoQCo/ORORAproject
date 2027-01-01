@@ -287,7 +287,7 @@
                                     <option value="pending">대기중</option>
                                     <option value="processing">처리중</option>
                                     <option value="resolved">처리완료</option>
-                                    <option value="rejected">반려</option>
+                                    <option value="dismissed">반려</option>
                                 </select>
                                 <select id="report-type-filter">
                                     <option value="">전체 유형</option>
@@ -804,14 +804,12 @@
                     <form id="penalty-form">
                         <input type="hidden" id="penalty-report-id" />
                         <input type="hidden" id="penalty-report-type" />
-                        <input type="hidden" id="penalty-reported-user-id" />
                         
                         <div class="form-group">
                             <label for="penalty-type">처벌 유형 <span class="required">*</span></label>
                             <select id="penalty-type" required>
                                 <option value="">처벌 유형을 선택하세요</option>
-                                <option value="warning">경고</option>
-                                <option value="content_delete">해당 콘텐츠 삭제</option>
+                                <option value="content_hide">해당 콘텐츠 숨김만</option>
                                 <option value="temp_ban_1">임시 정지 (1일)</option>
                                 <option value="temp_ban_3">임시 정지 (3일)</option>
                                 <option value="temp_ban_7">임시 정지 (7일)</option>
@@ -820,22 +818,10 @@
                             </select>
                         </div>
 
-                        <div class="form-group">
-                            <label for="penalty-reason">처벌 사유</label>
-                            <textarea id="penalty-reason" rows="3" placeholder="처벌 사유를 입력하세요 (선택사항)"></textarea>
-                        </div>
-
                         <div class="form-group checkbox-group">
                             <label>
-                                <input type="checkbox" id="penalty-delete-content" checked />
-                                <span>관련 콘텐츠(리뷰/댓글) 삭제</span>
-                            </label>
-                        </div>
-
-                        <div class="form-group checkbox-group">
-                            <label>
-                                <input type="checkbox" id="penalty-notify-user" checked />
-                                <span>피신고자에게 알림 전송</span>
+                                <input type="checkbox" id="penalty-hide-content" checked />
+                                <span>관련 콘텐츠(리뷰/댓글) 숨김</span>
                             </label>
                         </div>
 

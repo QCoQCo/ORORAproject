@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 
+import com.busan.orora.common.exception.AccountRestrictedException;
 import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.common.service.FileService;
 import com.busan.orora.commoncode.dto.CommonCodeDto;
@@ -83,24 +84,81 @@ class UserServiceTest {
     }
 
     @Test
-    void 정지된_계정은_소셜_로그인할_수_없다() {
-        when(userMapper.findStatusByEmail("me@test.com")).thenReturn("SUSPENDED");
+    void 이메일을_바꾼_소셜_계정도_제공자_ID로_같은_계정에_로그인된다() {
+        when(userMapper.findBySocialId("KAK", "123")).thenReturn(active(1L, "changed@test.com"));
+        allowRole("MEMBER");
 
-        assertThrows(UserFacingException.class,
-                () -> userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123"));
+        UserDto result = userService.createOrUpdateSocialUser("me@test.com", "홍길동", "KAK", "123");
+
+        assertEquals(1L, result.getId());
+        assertEquals("changed@test.com", result.getEmail());
         verify(userMapper, never()).insertUser(any());
     }
 
     @Test
+    void 기존_소셜_계정은_이메일로_찾아_제공자_ID를_저장한다() {
+        when(userMapper.findByEmailWithoutSocialId("me@test.com", "GOO")).thenReturn(active(1L, "me@test.com"));
+        allowRole("MEMBER");
+
+        assertEquals(1L, userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123").getId());
+
+        verify(userMapper).updateSocialId(1L, "GOO", "123");
+        verify(userMapper, never()).insertUser(any());
+    }
+
+    @Test
+    void 임시_이메일로_만들어진_카카오_계정도_연결되고_이메일이_갱신된다() {
+        when(userMapper.findByEmailWithoutSocialId("me@test.com", "KAK")).thenReturn(null);
+        when(userMapper.findByEmailWithoutSocialId("kakao_123@kakao.local", "KAK"))
+                .thenReturn(active(1L, "kakao_123@kakao.local"));
+        allowRole("MEMBER");
+
+        UserDto result = userService.createOrUpdateSocialUser("me@test.com", "홍길동", "KAK", "123");
+
+        assertEquals(1L, result.getId());
+        assertEquals("me@test.com", result.getEmail());
+        verify(userMapper).updateSocialId(1L, "KAK", "123");
+    }
+
+    @Test
+    void 다른_소셜_계정과_연결된_계정이_쓰는_이메일이면_별도_계정을_만든다() {
+        when(userMapper.countByEmail("me@test.com")).thenReturn(1);
+        allowRole("MEMBER");
+
+        UserDto result = userService.createOrUpdateSocialUser("me@test.com", "홍길동", "KAK", "456");
+
+        assertEquals("kakao_456@kakao.local", result.getEmail());
+        verify(userMapper).insertUser(result);
+    }
+
+    @Test
+    void 정지된_계정은_소셜_로그인할_수_없다() {
+        UserDto suspended = active(1L, "me@test.com");
+        suspended.setStatusCode("SUSPENDED");
+        when(userMapper.findByEmailWithoutSocialId("me@test.com", "GOO")).thenReturn(suspended);
+
+        assertThrows(AccountRestrictedException.class,
+                () -> userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123"));
+        verify(userMapper, never()).insertUser(any());
+        verify(userMapper, never()).updateSocialId(any(), any(), any());
+    }
+
+    @Test
     void 비활성화된_권한의_계정은_소셜_로그인할_수_없다() {
-        UserDto vip = user("me@test.com");
+        UserDto vip = active(1L, "me@test.com");
         vip.setRoleCode("VIP");
-        when(userMapper.findByEmail("me@test.com")).thenReturn(vip);
+        when(userMapper.findBySocialId("GOO", "123")).thenReturn(vip);
         when(commonCodeService.getCodeByGroupAndCode("USER_ROLE", "VIP")).thenReturn(code(false));
 
-        assertThrows(UserFacingException.class,
+        assertThrows(AccountRestrictedException.class,
                 () -> userService.createOrUpdateSocialUser("me@test.com", "홍길동", "GOO", "123"));
         verify(userMapper, never()).updateLastLogin(any(), any());
+    }
+
+    @Test
+    void 관리자는_신고_처리로_본인을_정지할_수_없다() {
+        assertThrows(UserFacingException.class, () -> userService.suspendUser(1L, 7, 1L));
+        verify(userMapper, never()).suspendUser(any(), any());
     }
 
     @Test
@@ -160,6 +218,18 @@ class UserServiceTest {
         assertThrows(UserFacingException.class, () -> userService.updateUser(1L, access("NOPE", null), 2L));
         assertThrows(UserFacingException.class, () -> userService.updateUser(1L, access("VIP", null), 2L));
         verify(userMapper, never()).updateUser(any());
+    }
+
+    private void allowRole(String roleCode) {
+        when(commonCodeService.getCodeByGroupAndCode("USER_ROLE", roleCode)).thenReturn(code(true));
+    }
+
+    private UserDto active(Long id, String email) {
+        UserDto user = user(email);
+        user.setId(id);
+        user.setRoleCode("MEMBER");
+        user.setStatusCode("ACTIVE");
+        return user;
     }
 
     private UserDto admin() {

@@ -4,14 +4,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.busan.orora.common.exception.UserFacingException;
 import com.busan.orora.like.dto.ReviewLikeDto;
 import com.busan.orora.like.mapper.ReviewLikeMapper;
+import com.busan.orora.review.mapper.ReviewMapper;
 
 @Service
 public class ReviewLikeService {
     
     @Autowired
     private ReviewLikeMapper reviewLikeMapper;
+
+    @Autowired
+    private ReviewMapper reviewMapper;
 
     // 리뷰 좋아요 존재 여부 확인
     public boolean existsReviewLike(Long userId, Long reviewId) {
@@ -37,6 +42,10 @@ public class ReviewLikeService {
             deleteReviewLike(dto);
             return false; // 좋아요 취소
         } else {
+            // 삭제되었거나 신고 처리로 숨겨진 리뷰
+            if (reviewMapper.findReviewById(reviewId) == null) {
+                throw new UserFacingException("리뷰를 찾을 수 없습니다.");
+            }
             addReviewLike(dto);
             return true; // 좋아요 추가
         }

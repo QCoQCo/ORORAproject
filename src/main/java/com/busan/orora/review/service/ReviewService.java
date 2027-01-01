@@ -88,6 +88,7 @@ public class ReviewService {
     }
 
     public void createComment(Long reviewId, Long userId, String content) {
+        assertReviewVisible(reviewId);
         reviewMapper.insertComment(reviewId, userId, content);
     }
 
@@ -117,24 +118,14 @@ public class ReviewService {
         reviewMapper.deleteComment(commentId, userId);
     }
 
-    /**
-     * 관리자용 댓글 삭제 (작성자 확인 없이)
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteCommentByAdmin(Long commentId) throws Exception {
-        Long commentUserId = reviewMapper.findCommentUserId(commentId);
-        if (commentUserId == null) {
-            throw new UserFacingException("댓글을 찾을 수 없습니다.");
-        }
-        // 관리자는 작성자 확인 없이 삭제 가능
-        reviewMapper.deleteComment(commentId, commentUserId);
-    }
-
     public void reportComment(Long commentId, Long userId, String reason) throws Exception {
         // 중복 신고 확인
         Long existingReportId = reviewMapper.findCommentReportByUserAndComment(userId, commentId);
         if (existingReportId != null) {
             throw new UserFacingException("이미 신고한 댓글입니다.");
+        }
+        if (reviewMapper.findCommentUserId(commentId) == null) {
+            throw new UserFacingException("댓글을 찾을 수 없습니다.");
         }
         reviewMapper.insertCommentReport(commentId, userId, reason);
     }
@@ -145,6 +136,7 @@ public class ReviewService {
         if (existingReportId != null) {
             throw new UserFacingException("이미 신고한 리뷰입니다.");
         }
+        assertReviewVisible(reviewId);
         reviewMapper.insertReviewReport(reviewId, userId, reason);
     }
 
@@ -299,17 +291,11 @@ public class ReviewService {
         deleteReviewWithImageFiles(reviewId);
     }
 
-    /**
-     * 관리자용 리뷰 삭제 (작성자 확인 없이)
-     */
-    @Transactional(rollbackFor = Exception.class)
-    public void deleteReviewByAdmin(Long reviewId) throws Exception {
-        ReviewDto review = reviewMapper.findReviewById(reviewId);
-        if (review == null) {
+    /** 리뷰가 없거나 신고 처리로 숨겨졌으면 예외를 던집니다. */
+    private void assertReviewVisible(Long reviewId) {
+        if (reviewMapper.findReviewById(reviewId) == null) {
             throw new UserFacingException("리뷰를 찾을 수 없습니다.");
         }
-        // 관리자는 작성자 확인 없이 삭제 가능
-        deleteReviewWithImageFiles(reviewId);
     }
 
     /** 원본 파일명을 alt_text 컬럼 길이(100자)에 맞춰 자릅니다. */

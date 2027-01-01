@@ -1463,6 +1463,7 @@ async function initializeUsers() {
                 email: user.email,
                 role: user.roleCode ? user.roleCode.toLowerCase() : 'member', // ADMIN -> admin
                 status: user.statusCode ? user.statusCode.toLowerCase() : 'active', // ACTIVE -> active
+                suspendedUntil: user.suspendedUntil, // 기간 정지가 끝나는 시각 (무기한이면 없음)
                 // NOTE: toISOString()은 UTC로 강제 변환되어 날짜가 하루 밀릴 수 있음.
                 // 서버에서 내려오는 문자열을 그대로 두고, 화면 표시는 formatDate에서 KST로 처리.
                 joinDate: user.joinDate || '-',
@@ -1527,7 +1528,11 @@ function createUserRow(user) {
         <td>${escapeHtml(user.username)}</td>
         <td>${escapeHtml(user.email)}</td>
         <td><span class="user-role-badge ${user.role}">${getRoleText(user.role)}</span></td>
-        <td><span class="user-status-badge ${user.status}">${getStatusText(user.status)}</span></td>
+        <td><span class="user-status-badge ${user.status}">${getStatusText(user.status)}</span>${
+            user.suspendedUntil
+                ? `<br /><small>${formatDate(user.suspendedUntil, 'locale-full')}까지</small>`
+                : ''
+        }</td>
         <td>${formatDate(user.joinDate, 'locale')}</td>
         <td>${formatDate(user.lastLogin, 'locale')}</td>
         <td>
@@ -3146,7 +3151,7 @@ function displayUserReports() {
                 actionButtons = `
                     <button class="approve-btn" onclick="openPenaltyModal(${report.id}, '${
                         report.reportType || 'review'
-                    }', ${report.reportedUserId || 0}, '${escapeJsAttr(
+                    }', '${escapeJsAttr(
                         report.reportedUserName || '',
                     )}', '${escapeJsAttr(typeLabel)}', '${escapeJsAttr(
                         (report.reason || '-').substring(0, 100),
@@ -3216,7 +3221,7 @@ function getReportStatusBadge(status) {
             '<span style="background: #17a2b8; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.875rem;">처리중</span>',
         resolved:
             '<span style="background: #28a745; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.875rem;">처리완료</span>',
-        rejected:
+        dismissed:
             '<span style="background: #dc3545; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.875rem;">반려</span>',
     };
     return badges[statusLower] || badges.pending;
@@ -3277,7 +3282,6 @@ function filterUserReports() {
 function openPenaltyModal(
     reportId,
     reportType,
-    reportedUserId,
     reportedUserName,
     violationType,
     reason,
@@ -3288,7 +3292,6 @@ function openPenaltyModal(
     // 숨겨진 필드 설정
     document.getElementById('penalty-report-id').value = reportId;
     document.getElementById('penalty-report-type').value = reportType;
-    document.getElementById('penalty-reported-user-id').value = reportedUserId;
 
     // 신고 정보 표시
     const infoSection = document.getElementById('penalty-report-info');
@@ -3312,9 +3315,7 @@ function openPenaltyModal(
 
     // 폼 초기화
     document.getElementById('penalty-type').value = '';
-    document.getElementById('penalty-reason').value = '';
-    document.getElementById('penalty-delete-content').checked = true;
-    document.getElementById('penalty-notify-user').checked = true;
+    document.getElementById('penalty-hide-content').checked = true;
 
     modal.style.display = 'block';
 }
@@ -3330,52 +3331,23 @@ async function applyPenalty(event) {
 
     const reportId = document.getElementById('penalty-report-id').value;
     const reportType = document.getElementById('penalty-report-type').value;
-    const reportedUserId = document.getElementById('penalty-reported-user-id').value;
     const penaltyType = document.getElementById('penalty-type').value;
-    const penaltyReason = document.getElementById('penalty-reason').value;
-    const deleteContent = document.getElementById('penalty-delete-content').checked;
-    const notifyUser = document.getElementById('penalty-notify-user').checked;
+    const hideContent = document.getElementById('penalty-hide-content').checked;
 
     if (!penaltyType) {
         showNotification('처벌 유형을 선택해주세요.', 'warning');
         return;
     }
 
-    try {
-        // 백엔드 API 호출 (API가 없으면 프론트엔드에서만 처리)
-        const response = await fetch(`/api/admin/reports/${reportId}/process`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                action: 'resolved',
-                reportType,
-                reportedUserId,
-                penaltyType,
-                penaltyReason,
-                deleteContent,
-                notifyUser,
-            }),
-        });
-
-        // 프론트엔드에서 상태 업데이트 (API 응답과 관계없이)
-        const report = userReports.find((r) => r.id === parseInt(reportId));
-        if (report) {
-            report.status = 'resolved';
-        }
-
-        showNotification('신고가 처리되고 처벌이 적용되었습니다.', 'success');
+    const succeeded = await requestReportChange(
+        `/api/admin/reports/${reportId}/process`,
+        'POST',
+        { action: 'resolved', reportType, penaltyType, hideContent },
+        '신고가 처리되고 처벌이 적용되었습니다.',
+    );
+    if (succeeded) {
         closePenaltyModal();
-        displayUserReports();
-    } catch (error) {
-        console.error('처벌 적용 실패:', error);
-        // API 실패해도 프론트엔드 상태는 업데이트
-        const report = userReports.find((r) => r.id === parseInt(reportId));
-        if (report) {
-            report.status = 'resolved';
-        }
-        showNotification('신고가 처리되었습니다.', 'success');
-        closePenaltyModal();
-        displayUserReports();
+        await initializeUsers(); // 정지 상태를 사용자 목록에 반영
     }
 }
 
@@ -3389,24 +3361,12 @@ async function rejectReport(reportId, reportType = 'review') {
         return;
     }
 
-    try {
-        await fetch(`/api/admin/reports/${reportId}/process`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'rejected', reportType }),
-        });
-    } catch (error) {
-        console.error('API 호출 실패 (무시됨):', error);
-    }
-
-    // 프론트엔드에서 상태 업데이트
-    const report = userReports.find((r) => r.id === reportId);
-    if (report) {
-        report.status = 'rejected';
-    }
-
-    showNotification('신고가 반려 처리되었습니다.', 'success');
-    displayUserReports();
+    await requestReportChange(
+        `/api/admin/reports/${reportId}/process`,
+        'POST',
+        { action: 'dismissed', reportType },
+        '신고가 반려 처리되었습니다.',
+    );
 }
 
 // 신고 삭제
@@ -3415,25 +3375,36 @@ async function deleteReport(reportId, reportType = 'review') {
         return;
     }
 
+    await requestReportChange(
+        `/api/admin/reports/${reportId}`,
+        'DELETE',
+        { reportType },
+        '신고 기록이 삭제되었습니다.',
+    );
+}
+
+// 신고 처리·삭제 요청을 보내고, 성공하면 목록을 다시 불러옴 (실패하면 서버의 안내 메시지 표시)
+async function requestReportChange(url, method, body, successMessage) {
     try {
-        await fetch(`/api/admin/reports/${reportId}`, {
-            method: 'DELETE',
+        const response = await fetch(url, {
+            method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reportType }),
+            body: JSON.stringify(body),
         });
+        const data = await response.json();
+        if (!data.success) {
+            throw new Error(data.message || '요청을 처리하지 못했습니다.');
+        }
     } catch (error) {
-        console.error('API 호출 실패 (무시됨):', error);
+        console.error('신고 처리 실패:', error);
+        showNotification(error.message, 'error');
+        return false;
     }
 
-    // 프론트엔드에서 목록에서 제거
-    const index = userReports.findIndex((r) => r.id === reportId);
-    if (index !== -1) {
-        userReports.splice(index, 1);
-        filteredUserReports = [...userReports];
-    }
-
-    showNotification('신고 기록이 삭제되었습니다.', 'success');
-    displayUserReports();
+    showNotification(successMessage, 'success');
+    await loadUserReports();
+    filterUserReports(); // 선택해 둔 검색·필터 조건 유지
+    return true;
 }
 
 // 처벌 모달 이벤트 리스너 초기화

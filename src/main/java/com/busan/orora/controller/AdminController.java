@@ -13,13 +13,13 @@ import com.busan.orora.commoncode.service.CommonCodeGroupService;
 import com.busan.orora.commoncode.service.CommonCodeService;
 import com.busan.orora.spot.dto.SpotImageDto;
 import com.busan.orora.spot.service.SpotImageService;
+import com.busan.orora.review.service.ReportService;
 import com.busan.orora.review.service.ReviewService;
 import com.busan.orora.common.util.SessionUtil;
 import com.busan.orora.common.util.UrlUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -70,6 +70,9 @@ public class AdminController {
 
     @Autowired
     private ReviewService reviewService;
+
+    @Autowired
+    private ReportService reportService;
 
     // 관광지 목록 조회
     @GetMapping("/tourist-spots")
@@ -871,92 +874,22 @@ public class AdminController {
         return response;
     }
 
-    // 신고 처리 (처벌 적용)
+    // 신고 처리 (처벌 적용 또는 반려)
     @PostMapping("/reports/{reportId}/process")
     @ResponseBody
-    @Transactional
     public Map<String, Object> processReport(@PathVariable Long reportId, @RequestBody Map<String, Object> request,
             HttpServletRequest httpRequest) {
         Map<String, Object> response = new HashMap<>();
         try {
-            String action = (String) request.get("action"); // 'resolved' 또는 'rejected'
-            String reportType = (String) request.get("reportType"); // 'review' 또는 'comment'
-            
-            // 상태 코드 결정
-            String statusCode = "resolved".equals(action) ? "RESOLVED" : "REJECTED";
-            
-            // 신고 유형에 따라 처리
-            if ("comment".equals(reportType)) {
-                // 댓글 신고 처리
-                reviewMapper.updateCommentReportStatus(reportId, statusCode);
+            boolean commentReport = "comment".equals(request.get("reportType")); // 'review' 또는 'comment'
+
+            if ("resolved".equals(request.get("action"))) {
+                reportService.resolve(reportId, commentReport, (String) request.get("penaltyType"),
+                        Boolean.TRUE.equals(request.get("hideContent")), SessionUtil.getLoginUserId(httpRequest));
             } else {
-                // 리뷰 신고 처리 (기본값)
-                reviewMapper.updateReviewReportStatus(reportId, statusCode);
+                reportService.dismiss(reportId, commentReport);
             }
-            
-            // 처벌 정보 처리 (resolved인 경우)
-            if ("resolved".equals(action)) {
-                String penaltyType = (String) request.get("penaltyType");
-                Object reportedUserIdObj = request.get("reportedUserId");
-                Long reportedUserId = null;
-                
-                if (reportedUserIdObj != null) {
-                    if (reportedUserIdObj instanceof Number) {
-                        reportedUserId = ((Number) reportedUserIdObj).longValue();
-                    } else if (reportedUserIdObj instanceof String) {
-                        try {
-                            reportedUserId = Long.parseLong((String) reportedUserIdObj);
-                        } catch (NumberFormatException e) {
-                            // 무시
-                        }
-                    }
-                }
-                
-                // 처벌 유형에 따른 사용자 상태 변경
-                if (penaltyType != null && reportedUserId != null && reportedUserId > 0) {
-                    switch (penaltyType) {
-                        case "warning":
-                            // 경고는 별도의 테이블에 기록 (TODO: 경고 테이블 구현 필요)
-                            break;
-                        case "content_delete":
-                            // 콘텐츠 삭제 처리는 deleteContent 체크박스로 처리
-                            break;
-                        case "temp_ban_1":
-                        case "temp_ban_3":
-                        case "temp_ban_7":
-                        case "temp_ban_30":
-                        case "permanent_ban":
-                            // 사용자 상태를 SUSPENDED로 변경
-                            userService.updateUserStatus(reportedUserId, "SUSPENDED",
-                                    SessionUtil.getLoginUserId(httpRequest));
-                            break;
-                    }
-                }
-                
-                // 콘텐츠 삭제 처리
-                Boolean deleteContent = (Boolean) request.get("deleteContent");
-                if (Boolean.TRUE.equals(deleteContent)) {
-                    try {
-                        if ("comment".equals(reportType)) {
-                            // 댓글 삭제
-                            Long commentId = reviewMapper.findCommentIdByReportId(reportId);
-                            if (commentId != null) {
-                                reviewService.deleteCommentByAdmin(commentId);
-                            }
-                        } else {
-                            // 리뷰 삭제
-                            Long reviewId = reviewMapper.findReviewIdByReportId(reportId);
-                            if (reviewId != null) {
-                                reviewService.deleteReviewByAdmin(reviewId);
-                            }
-                        }
-                    } catch (Exception e) {
-                        logger.error(ErrorMessages.userMessage(e, "콘텐츠 삭제 중 오류 발생."), e);
-                        // 삭제 실패해도 신고 처리는 계속 진행
-                    }
-                }
-            }
-            
+
             response.put("success", true);
             response.put("message", "신고가 처리되었습니다.");
         } catch (Exception e) {
@@ -970,7 +903,6 @@ public class AdminController {
     // 신고 삭제
     @DeleteMapping("/reports/{reportId}")
     @ResponseBody
-    @Transactional
     public Map<String, Object> deleteReport(@PathVariable Long reportId, @RequestBody(required = false) Map<String, Object> request) {
         Map<String, Object> response = new HashMap<>();
         try {

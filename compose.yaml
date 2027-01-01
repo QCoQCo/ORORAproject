@@ -35,6 +35,7 @@ services:
             - ./db/phase3_tourist_spot_hashtags.sql:/docker-entrypoint-initdb.d/09_phase3_tourist_spot_hashtags.sql:ro
             - ./db/phase3_reviews.sql:/docker-entrypoint-initdb.d/10_phase3_reviews.sql:ro
             - ./db/spot_request_image_migration.sql:/docker-entrypoint-initdb.d/11_spot_request_image_migration.sql:ro
+            - ./db/user_account_migration.sql:/docker-entrypoint-initdb.d/12_user_account_migration.sql:ro
         healthcheck:
             test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
             interval: 5s
